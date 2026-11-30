@@ -184,6 +184,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _showProfiles() async {
     final nameController = TextEditingController();
+    String newAvatar = '👤';
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
@@ -228,6 +229,18 @@ class _HomeScreenState extends State<HomeScreen> {
                 hintText: 'Es. Bambini',
               ),
             ),
+            const SizedBox(height: 10),
+            DropdownButtonFormField<String>(
+              value: newAvatar,
+              decoration: const InputDecoration(labelText: 'Avatar'),
+              items: ['👤', '👨', '👩', '🧒', '👧', '🧑']
+                  .map((avatar) => DropdownMenuItem(value: avatar,
+                    child: Text(avatar, style: const TextStyle(fontSize: 22))))
+                  .toList(),
+              onChanged: (value) {
+                if (value != null) refresh(() => newAvatar = value);
+              },
+            ),
           ])),
           actions: [
             TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Chiudi')),
@@ -237,7 +250,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 if (name.isEmpty || profiles.length >= 6) return;
                 final id = DateTime.now().microsecondsSinceEpoch.toString();
                 setState(() {
-                  profiles.add({'id': id, 'name': name, 'avatar': '👤',
+                  profiles.add({'id': id, 'name': name, 'avatar': newAvatar,
                     'favorites': <String>[], 'background': const Color(0xFF101216).toARGB32()});
                   activeProfileId = id;
                   favorites = [];
