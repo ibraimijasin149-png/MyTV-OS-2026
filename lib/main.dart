@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() => runApp(const MyTvOsApp());
 
@@ -113,11 +114,14 @@ class _HomeScreenState extends State<HomeScreen> {
   String clock = '';
   Timer? clockTimer;
   final focus = FocusNode();
+  static const _favoritesKey = 'mytv_favorites_v1';
+  static const _backgroundKey = 'mytv_background_v1';
 
   @override void initState() {
     super.initState();
     _updateClock();
     clockTimer = Timer.periodic(const Duration(seconds: 15), (_) => _updateClock());
+    _loadPreferences();
     _loadApps();
     WidgetsBinding.instance.addPostFrameCallback((_) => focus.requestFocus());
   }
@@ -129,6 +133,27 @@ class _HomeScreenState extends State<HomeScreen> {
     if (mounted) setState(() => clock = value);
   }
 
+  Future<void> _loadPreferences() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    final savedFavorites = prefs.getStringList(_favoritesKey);
+    final savedBackground = prefs.getInt(_backgroundKey);
+    setState(() {
+      if (savedFavorites != null) favorites = savedFavorites.take(5).toList();
+      if (savedBackground != null) background = Color(savedBackground);
+    });
+  }
+
+  Future<void> _saveFavorites() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(_favoritesKey, favorites);
+  }
+
+  Future<void> _saveBackground() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_backgroundKey, background.toARGB32());
+  }
+
   Future<void> _loadApps() async {
     try {
       final raw = await _nativeApps.invokeMethod<List<dynamic>>('getApps');
@@ -136,10 +161,15 @@ class _HomeScreenState extends State<HomeScreen> {
       final found = raw.map((e) => TvApp(e['name'] as String, e['packageName'] as String, e['icon'] as String?)).toList();
       setState(() {
         installedApps = found;
-        favorites = _fallback.map((a) => a.packageName).where((p) => found.any((a) => a.packageName == p)).take(5).toList();
-        if (favorites.isEmpty) favorites = found.take(5).map((a) => a.packageName).toList();
+        if (favorites.isEmpty) {
+          favorites = _fallback.map((a) => a.packageName).where((p) => found.any((a) => a.packageName == p)).take(5).toList();
+          if (favorites.isEmpty) favorites = found.take(5).map((a) => a.packageName).toList();
+        } else {
+          favorites = favorites.where((p) => found.any((a) => a.packageName == p)).take(5).toList();
+        }
         if (selected >= found.length) selected = 0;
       });
+      _saveFavorites();
     } on PlatformException {
       // Preview mode: keep the sample app tiles when native discovery is unavailable.
     }
@@ -254,6 +284,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     favorites.remove(app.packageName);
                   }
                 });
+                _saveFavorites();
                 Navigator.pop(dialogContext);
                 _showFavorites();
               },
@@ -299,6 +330,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         final item = favorites.removeAt(oldIndex);
                         favorites.insert(newIndex, item);
                       });
+                      _saveFavorites();
                     },
                     itemBuilder: (context, index) {
                       final app = favoriteApps[index];
@@ -363,7 +395,7 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(height: 15),
             Wrap(spacing: 14, children: [
               for (final c in const [Color(0xFF101216),Color(0xFF123B42),Color(0xFF33254B),Color(0xFF45484D),Color(0xFF7A6546),Color(0xFFE8E7E2)])
-                GestureDetector(onTap: () => setState(() { background = c; page = 0; }), child: Container(width: 54,height: 54, decoration: BoxDecoration(color: c,borderRadius: BorderRadius.circular(15),border: Border.all(color: Colors.white38)))),
+                GestureDetector(onTap: () { setState(() { background = c; page = 0; }); _saveBackground(); }, child: Container(width: 54,height: 54, decoration: BoxDecoration(color: c,borderRadius: BorderRadius.circular(15),border: Border.all(color: Colors.white38)))),
             ]),
             const SizedBox(height: 25), const Text('Le applicazioni vengono lette dal dispositivo Android.', style: TextStyle(color: Colors.white54)),
           ]))),
