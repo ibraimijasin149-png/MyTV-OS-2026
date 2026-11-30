@@ -62,20 +62,20 @@ class _IntroGateState extends State<IntroGate> {
           duration: const Duration(milliseconds: 650),
           child: stage == 0
               ? const Text('Hello', key: ValueKey('hello'),
-                  style: TextStyle(color: Colors.white, fontSize: 42,
-                    fontWeight: FontWeight.w300, letterSpacing: 5))
+                  style: TextStyle(color: Color(0xFF33363B), fontSize: 42,
+                    fontWeight: FontWeight.w300, fontStyle: FontStyle.italic, letterSpacing: 5))
               : Column(key: const ValueKey('brand'), mainAxisSize: MainAxisSize.min,
                   children: [
                     const Text('MyTV', style: TextStyle(fontSize: 54,
-                      height: 1, fontWeight: FontWeight.w300,
-                      letterSpacing: 3, color: Color(0xFF9A9DA2))),
+                      height: 1, fontWeight: FontWeight.w300, fontStyle: FontStyle.italic,
+                      letterSpacing: 3, color: Color(0xFF858990))),
                     const SizedBox(height: 5),
                     Row(mainAxisSize: MainAxisSize.min, children: [
                       Container(width: 48, height: 2, color: _gold),
                       const SizedBox(width: 10),
                       const Text('OS', style: TextStyle(fontSize: 37,
-                        height: 1, fontWeight: FontWeight.w300,
-                        letterSpacing: 8, color: Color(0xFF9A9DA2))),
+                        height: 1, fontWeight: FontWeight.w300, fontStyle: FontStyle.italic,
+                        letterSpacing: 8, color: Color(0xFF858990))),
                       const SizedBox(width: 10),
                       Container(width: 48, height: 2, color: _gold),
                     ]),
@@ -451,6 +451,66 @@ class _HomeScreenState extends State<HomeScreen> {
     if (action == 5 && installedApps.isNotEmpty) _launch(installedApps[selected]);
   }
 
+  Future<void> _showPhoneRemote() async {
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, refresh) {
+          void move(int delta) {
+            if (installedApps.isEmpty) return;
+            setState(() => selected = (selected + delta + installedApps.length) % installedApps.length);
+            refresh(() {});
+          }
+          Widget key(IconData icon, String label, VoidCallback action) => SizedBox(
+            width: 66, height: 58,
+            child: FilledButton.tonal(
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFF303844),
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              ),
+              onPressed: action,
+              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Icon(icon, size: 22, color: _gold),
+                Text(label, style: const TextStyle(fontSize: 9)),
+              ]),
+            ),
+          );
+          return AlertDialog(
+            backgroundColor: const Color(0xFF1B2028),
+            title: const Text('Telecomando telefono'),
+            content: SizedBox(width: 250, child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Text(installedApps.isEmpty ? 'Nessuna app' : 'Selezionata: ${installedApps[selected].name}',
+                textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70)),
+              const SizedBox(height: 18),
+              key(Icons.keyboard_arrow_up_rounded, 'Su', () => move(-5)),
+              const SizedBox(height: 7),
+              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                key(Icons.keyboard_arrow_left_rounded, 'Sinistra', () => move(-1)),
+                const SizedBox(width: 8),
+                key(Icons.circle_outlined, 'OK · 2 tocchi', () {
+                  if (installedApps.isNotEmpty) _launch(installedApps[selected]);
+                }),
+                const SizedBox(width: 8),
+                key(Icons.keyboard_arrow_right_rounded, 'Destra', () => move(1)),
+              ]),
+              const SizedBox(height: 7),
+              key(Icons.keyboard_arrow_down_rounded, 'Giù', () => move(5)),
+              const SizedBox(height: 16),
+              Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+                TextButton.icon(onPressed: () { setState(() { page = 0; }); Navigator.pop(ctx); },
+                  icon: const Icon(Icons.home_outlined), label: const Text('Home')),
+                TextButton.icon(onPressed: () => Navigator.pop(ctx),
+                  icon: const Icon(Icons.arrow_back), label: const Text('Indietro')),
+              ]),
+            ])),
+            actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Chiudi'))],
+          );
+        },
+      ),
+    );
+  }
+
   List<TvApp> get favoriteApps => favorites.map((p) => installedApps.where((a) => a.packageName == p).firstOrNull).whereType<TvApp>().toList();
   Future<void> _showAppSearch() async {
     final controller = TextEditingController();
@@ -543,7 +603,7 @@ class _HomeScreenState extends State<HomeScreen> {
         backgroundColor: previewBackground ?? background,
         body: SafeArea(child: Stack(children: [
           Positioned.fill(child: Padding(
-            padding: EdgeInsets.fromLTRB(size.width * .055, 26, size.width * .055, 24),
+            padding: EdgeInsets.fromLTRB((size.width * .055).clamp(104.0, 132.0), 26, size.width * .055, 24),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
                 const Text('MyTV', style: TextStyle(fontSize: 25, fontWeight: FontWeight.w300, letterSpacing: 2.4)),
@@ -586,7 +646,8 @@ class _HomeScreenState extends State<HomeScreen> {
                         child: Padding(
                           padding: const EdgeInsets.only(right: 12),
                           child: _AppTile(app: app, active: installedApps.indexOf(app) == selected, large: true,
-                            onTap: () { setState(() => selected = installedApps.indexOf(app)); _launch(app); }),
+                            onTap: () { setState(() => selected = installedApps.indexOf(app)); },
+                            onDoubleTap: () => _launch(app)),
                         ),
                       );
                     },
@@ -601,118 +662,45 @@ class _HomeScreenState extends State<HomeScreen> {
                   gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 5, childAspectRatio: 1.5, crossAxisSpacing: 18, mainAxisSpacing: 18),
                   itemCount: installedApps.length,
                   itemBuilder: (context, i) => _AppTile(app: installedApps[i], active: selected == i,
-                    onTap: () { setState(() => selected = i); _launch(installedApps[i]); }),
+                    onTap: () => setState(() => selected = i),
+                    onDoubleTap: () => _launch(installedApps[i])),
                 )),
             ]),
           )),
-          if (menu >= 0) Positioned.fill(child: GestureDetector(
-            onTap: () => setState(() => menu = -1),
-            child: Container(color: Colors.black.withValues(alpha: .42)),
-          )),
-          AnimatedPositioned(
-            duration: const Duration(milliseconds: 240),
-            curve: Curves.easeOutCubic,
-            left: menu >= 0 ? 0 : -276,
-            top: 0, bottom: 0, width: 276,
+          Positioned(
+            left: 0, top: 0, bottom: 0, width: 78,
             child: Container(
               decoration: BoxDecoration(
-                color: const Color(0xF01A1F27),
-                border: Border(right: BorderSide(color: _gold.withValues(alpha: .22))),
-                boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 28, offset: Offset(8, 0))],
+                color: const Color(0xD91A1F27),
+                border: Border(right: BorderSide(color: _gold.withValues(alpha: .20))),
+                boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 18, offset: Offset(5, 0))],
               ),
-              padding: const EdgeInsets.fromLTRB(20, 30, 16, 22),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                InkWell(
-                  borderRadius: BorderRadius.circular(18),
-                  onTap: _showProfiles,
-                  child: Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: .055),
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: Colors.white.withValues(alpha: .09)),
-                    ),
-                    child: Row(children: [
-                      CircleAvatar(
-                        radius: 23,
-                        backgroundColor: const Color(0xFF414A56),
-                        child: Text(
-                          profiles.firstWhere((p) => p['id'] == activeProfileId, orElse: () => {'avatar': '👤'})['avatar'] as String,
-                          style: const TextStyle(fontSize: 21),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(activeProfileName, maxLines: 1, overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
-                        const SizedBox(height: 3),
-                        const Text('Profilo attivo  ·  Cambia', style: TextStyle(fontSize: 10, color: Colors.white54)),
-                      ])),
-                      const Icon(Icons.expand_more, color: Colors.white54, size: 18),
-                    ]),
-                  ),
-                ),
-                const SizedBox(height: 34),
-                const Padding(
-                  padding: EdgeInsets.only(left: 12, bottom: 12),
-                  child: Text('MENU', style: TextStyle(fontSize: 10, letterSpacing: 2, color: Colors.white38, fontWeight: FontWeight.w600)),
-                ),
-                for (final item in const [
-                  (Icons.home_rounded, 'Home'),
-                  (Icons.apps_rounded, 'Applicazioni'),
-                  (Icons.search_rounded, 'Cerca'),
-                  (Icons.star_rounded, 'Preferiti'),
-                  (Icons.tune_rounded, 'Impostazioni'),
-                ])
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 7),
-                    child: Material(
-                      color: Colors.transparent,
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(14),
-                        onTap: () {
-                          setState(() {
-                            menu = -1;
-                            if (item.$2 == 'Impostazioni') { page = 1; previewBackground = null; }
-                            if (item.$2 == 'Home' || item.$2 == 'Applicazioni') page = 0;
-                          });
-                          if (item.$2 == 'Cerca') _showAppSearch();
-                          if (item.$2 == 'Preferiti') _showFavorites();
-                        },
-                        child: Container(
-                          height: 48,
-                          padding: const EdgeInsets.symmetric(horizontal: 13),
-                          decoration: BoxDecoration(
-                            color: (item.$2 == 'Impostazioni' && page == 1) ||
-                                (item.$2 != 'Impostazioni' && item.$2 != 'Cerca' && item.$2 != 'Preferiti' && page == 0 && item.$2 == 'Home')
-                              ? _gold.withValues(alpha: .13) : Colors.white.withValues(alpha: .025),
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: (item.$2 == 'Impostazioni' && page == 1) ? _gold.withValues(alpha: .35) : Colors.white.withValues(alpha: .055)),
-                          ),
-                          child: Row(children: [
-                            Icon(item.$1, size: 20,
-                              color: (item.$2 == 'Impostazioni' && page == 1) ? _gold : Colors.white70),
-                            const SizedBox(width: 14),
-                            Text(item.$2, style: TextStyle(fontSize: 13,
-                              fontWeight: FontWeight.w500,
-                              color: (item.$2 == 'Impostazioni' && page == 1) ? _gold : Colors.white.withValues(alpha: .9))),
-                            const Spacer(),
-                            if (item.$2 == 'Impostazioni' && page == 1)
-                              const Icon(Icons.circle, size: 6, color: _gold),
-                          ]),
-                        ),
-                      ),
-                    ),
-                  ),
+              child: SafeArea(child: Column(children: [
+                const SizedBox(height: 12),
+                const Text('M', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w300, color: _gold, letterSpacing: 1)),
+                const SizedBox(height: 22),
+                _RailButton(icon: Icons.home_rounded, label: 'Home', selected: page == 0, onTap: () => setState(() { page = 0; previewBackground = null; })),
+                _RailButton(icon: Icons.apps_rounded, label: 'App', onTap: () => setState(() { page = 0; previewBackground = null; })),
+                _RailButton(icon: Icons.search_rounded, label: 'Cerca', onTap: _showAppSearch),
+                _RailButton(icon: Icons.star_rounded, label: 'Preferiti', onTap: _showFavorites),
+                _RailButton(icon: Icons.tune_rounded, label: 'Impostazioni', selected: page == 1, onTap: () => setState(() { page = 1; previewBackground = null; })),
                 const Spacer(),
-                Container(height: 1, color: Colors.white.withValues(alpha: .08)),
-                const SizedBox(height: 14),
-                const Padding(
-                  padding: EdgeInsets.only(left: 12),
-                  child: Text('MyTV OS 2026', style: TextStyle(fontSize: 11, color: Colors.white38, letterSpacing: .7)),
-                ),
-              ]),
-            )),
+                _RailButton(icon: Icons.account_circle_outlined, label: 'Profilo', onTap: _showProfiles),
+                const SizedBox(height: 12),
+              ])),
+            ),
+          ),
+          if (page == 0) Positioned(
+            right: 20, bottom: 20,
+            child: FloatingActionButton.small(
+              heroTag: 'mytv_phone_remote',
+              tooltip: 'Telecomando telefono',
+              backgroundColor: const Color(0xFF272D36),
+              foregroundColor: _gold,
+              onPressed: _showPhoneRemote,
+              child: const Icon(Icons.gamepad_rounded),
+            ),
+          ),
           if (page == 1) Positioned.fill(child: Container(
             color: previewBackground ?? background,
             padding: const EdgeInsets.all(40),
@@ -806,66 +794,127 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
+class _RailButton extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  const _RailButton({required this.icon, required this.label, required this.onTap, this.selected = false});
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 5),
+    child: Tooltip(message: label, child: Material(
+      color: selected ? _gold.withValues(alpha: .16) : Colors.transparent,
+      borderRadius: BorderRadius.circular(17),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(17),
+        onTap: onTap,
+        child: SizedBox(width: 58, height: 54, child: Center(
+          child: Icon(icon, size: 25, color: selected ? _gold : Colors.white70),
+        )),
+      ),
+    )),
+  );
+}
+
 class _AppTile extends StatelessWidget {
-  final TvApp app; final bool active; final bool large; final VoidCallback onTap;
-  const _AppTile({required this.app, required this.active, required this.onTap, this.large = false});
-  Color _colorFor(String name) {
-    final n = name.toLowerCase();
-    if (n.contains('youtube')) return const Color(0xFFFF3333);
-    if (n.contains('netflix')) return const Color(0xFFE50914);
-    if (n.contains('prime')) return const Color(0xFF36A9E8);
-    if (n.contains('disney')) return const Color(0xFF6D8BFF);
-    if (n.contains('spotify')) return const Color(0xFF1DB954);
-    return const Color(0xFFD7DCE4);
-  }
-  IconData _iconFor(String name) {
-    final n = name.toLowerCase();
-    if (n.contains('youtube') || n.contains('video')) return Icons.play_circle_outline;
-    if (n.contains('netflix') || n.contains('movie')) return Icons.movie_outlined;
-    if (n.contains('music') || n.contains('spotify')) return Icons.music_note_rounded;
-    if (n.contains('settings')) return Icons.settings_rounded;
-    if (n.contains('browser') || n.contains('internet') || n.contains('chrome')) return Icons.language_rounded;
-    return Icons.apps_rounded;
-  }
-  @override Widget build(BuildContext context) => GestureDetector(
+  final TvApp app;
+  final bool active;
+  final bool large;
+  final VoidCallback onTap;
+  final VoidCallback onDoubleTap;
+  const _AppTile({required this.app, required this.active, required this.onTap,
+    required this.onDoubleTap, this.large = false});
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
     onTap: onTap,
-    child: AnimatedContainer(duration: const Duration(milliseconds: 180), curve: Curves.easeOut,
-      transform: Matrix4.identity()..scale(active ? 1.055 : 1.0),
+    onDoubleTap: onDoubleTap,
+    child: AnimatedContainer(
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+      transform: Matrix4.identity()..scale(active ? 1.035 : 1.0),
       decoration: BoxDecoration(
-        color: active ? Colors.white.withValues(alpha: .14) : _glass,
-        borderRadius: BorderRadius.circular(large ? 21 : 17),
-        border: Border.all(color: active ? _gold.withValues(alpha: .85) : Colors.white.withValues(alpha: .10), width: active ? 1.4 : 1),
-        boxShadow: active ? [BoxShadow(color: _gold.withValues(alpha: .13), blurRadius: 22, spreadRadius: 1)] : const [],
+        color: const Color(0xFF202630),
+        borderRadius: BorderRadius.circular(large ? 22 : 18),
+        border: Border.all(color: active ? _gold.withValues(alpha: .92) : Colors.white.withValues(alpha: .10), width: active ? 1.7 : 1),
+        boxShadow: active ? [BoxShadow(color: _gold.withValues(alpha: .16), blurRadius: 24, spreadRadius: 1)] : const [],
       ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (active) Padding(
-            padding: const EdgeInsets.fromLTRB(8, 0, 8, 7),
-            child: Text(
-              app.name,
-              maxLines: 1,
-              textAlign: TextAlign.center,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.white),
-            ),
-          ),
-          if (app.icon != null && app.icon!.isNotEmpty)
-            ClipRRect(
-              borderRadius: BorderRadius.circular(large ? 15 : 12),
-              child: Image.memory(
-                base64Decode(app.icon!),
-                width: active ? (large ? 62 : 46) : (large ? 76 : 58),
-                height: active ? (large ? 62 : 46) : (large ? 76 : 58),
-                fit: BoxFit.contain,
-                errorBuilder: (_, __, ___) => Icon(_iconFor(app.name), size: active ? 34 : (large ? 42 : 34), color: _colorFor(app.name)),
-              ),
-            )
-          else
-            Icon(_iconFor(app.name), size: active ? 34 : (large ? 42 : 34), color: _colorFor(app.name)),
-        ],
-      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(children: [
+        Expanded(child: CustomPaint(
+          painter: _AppCoverPainter(app.name, app.packageName),
+          child: const SizedBox.expand(),
+        )),
+        if (active) Padding(
+          padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
+          child: Text(app.name, maxLines: 1, overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: large ? 12 : 11, fontWeight: FontWeight.w600, color: Colors.white)),
+        ) else const SizedBox(height: 8),
+      ]),
     ),
   );
+}
+
+class _AppCoverPainter extends CustomPainter {
+  final String name;
+  final String packageName;
+  _AppCoverPainter(this.name, this.packageName);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final n = '$name $packageName'.toLowerCase();
+    Color base = const Color(0xFF344253);
+    Color accent = const Color(0xFFD7B66D);
+    if (n.contains('youtube')) { base = const Color(0xFF321D22); accent = const Color(0xFFFF4545); }
+    else if (n.contains('netflix')) { base = const Color(0xFF171719); accent = const Color(0xFFE50914); }
+    else if (n.contains('prime')) { base = const Color(0xFF102C42); accent = const Color(0xFF36B8E8); }
+    else if (n.contains('disney')) { base = const Color(0xFF171B3C); accent = const Color(0xFF8F9FFF); }
+    else if (n.contains('spotify')) { base = const Color(0xFF102D25); accent = const Color(0xFF1ED760); }
+    else if (n.contains('chrome') || n.contains('browser') || n.contains('internet')) { base = const Color(0xFF203044); accent = const Color(0xFF62B5F5); }
+    else if (n.contains('photo') || n.contains('gallery')) { base = const Color(0xFF392A42); accent = const Color(0xFFE7A7D5); }
+
+    final bg = Paint()..color = base;
+    canvas.drawRect(Offset.zero & size, bg);
+    final glow = Paint()..color = accent.withValues(alpha: .16);
+    canvas.drawCircle(Offset(size.width * .82, size.height * .18), size.height * .62, glow);
+    canvas.drawCircle(Offset(size.width * .12, size.height * .94), size.height * .42,
+      Paint()..color = Colors.white.withValues(alpha: .045));
+    final shape = Paint()..color = accent.withValues(alpha: .92);
+    final w = size.width, h = size.height;
+    if (n.contains('youtube')) {
+      final r = RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(w*.50,h*.52), width: w*.34, height: h*.40), const Radius.circular(15));
+      canvas.drawRRect(r, shape);
+      final p = Path()..moveTo(w*.46,h*.40)..lineTo(w*.46,h*.64)..lineTo(w*.63,h*.52)..close();
+      canvas.drawPath(p, Paint()..color = Colors.white);
+    } else if (n.contains('netflix')) {
+      final tp = TextPainter(text: TextSpan(text: 'N', style: TextStyle(fontSize: h*.82, fontWeight: FontWeight.w900, color: accent)), textDirection: TextDirection.ltr)..layout();
+      tp.paint(canvas, Offset((w-tp.width)/2,(h-tp.height)/2));
+    } else if (n.contains('prime')) {
+      final tp = TextPainter(text: TextSpan(text: 'prime', style: TextStyle(fontSize: h*.32, fontWeight: FontWeight.w700, color: Colors.white)), textDirection: TextDirection.ltr)..layout(maxWidth: w*.8);
+      tp.paint(canvas, Offset((w-tp.width)/2,h*.35));
+      final path = Path()..moveTo(w*.28,h*.68)..quadraticBezierTo(w*.54,h*.88,w*.77,h*.65);
+      canvas.drawPath(path, Paint()..color = accent..style = PaintingStyle.stroke..strokeWidth = 4..strokeCap = StrokeCap.round);
+    } else if (n.contains('disney')) {
+      final tp = TextPainter(text: TextSpan(text: 'Disney+', style: TextStyle(fontSize: h*.28, fontWeight: FontWeight.w600, color: Colors.white)), textDirection: TextDirection.ltr)..layout(maxWidth: w*.9);
+      tp.paint(canvas, Offset((w-tp.width)/2,h*.40));
+      final path = Path()..moveTo(w*.22,h*.34)..quadraticBezierTo(w*.5,-h*.05,w*.8,h*.34);
+      canvas.drawPath(path, Paint()..color = accent..style = PaintingStyle.stroke..strokeWidth = 2.5);
+    } else if (n.contains('spotify')) {
+      for (int i=0;i<3;i++) {
+        final path = Path()..moveTo(w*.28,h*(.42+i*.11))..quadraticBezierTo(w*.5,h*(.28+i*.11),w*.73,h*(.43+i*.11));
+        canvas.drawPath(path, Paint()..color = accent..style = PaintingStyle.stroke..strokeWidth = 4-i*.7..strokeCap = StrokeCap.round);
+      }
+    } else {
+      canvas.drawCircle(Offset(w*.5,h*.5), h*.22, shape);
+      canvas.drawCircle(Offset(w*.5,h*.5), h*.10, Paint()..color = base);
+      canvas.drawCircle(Offset(w*.5,h*.5), h*.045, Paint()..color = Colors.white);
+    }
+    final small = TextPainter(text: TextSpan(text: name.toUpperCase(), style: TextStyle(fontSize: (h*.09).clamp(8.0, 11.0), letterSpacing: 1.5, fontWeight: FontWeight.w600, color: Colors.white.withValues(alpha: .78))), textDirection: TextDirection.ltr)..layout(maxWidth: w*.9);
+    small.paint(canvas, Offset((w-small.width)/2,h*.84));
+  }
+
+  @override
+  bool shouldRepaint(covariant _AppCoverPainter oldDelegate) => oldDelegate.name != name || oldDelegate.packageName != packageName;
 }
