@@ -434,12 +434,12 @@ class _HomeScreenState extends State<HomeScreen> {
         if (menu >= 0) menu = (menu + 4) % 5;
         else if (installedApps.isNotEmpty) selected = (selected - 5 + installedApps.length) % installedApps.length;
       } else if (k == LogicalKeyboardKey.escape || k == LogicalKeyboardKey.goBack) {
-        if (page == 1) page = 0; else menu = -1;
+        if (page == 1) { page = 0; previewBackground = null; } else menu = -1;
       } else if (k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.select) {
         if (menu >= 0) {
           action = menu;
           if (menu == 0 || menu == 1) page = 0;
-          if (menu == 4) page = 1;
+          if (menu == 4) { page = 1; previewBackground = null; }
           menu = -1;
         } else if (installedApps.isNotEmpty) {
           action = 5;
