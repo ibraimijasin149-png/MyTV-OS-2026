@@ -14,16 +14,18 @@ jobs:
         with:
           channel: stable
           cache: true
-      - name: Create Android Flutter project
+      - name: Generate Android Flutter wrapper
         run: flutter create --project-name mytv_os --org com.mytvos --platforms android build_app
       - name: Install MyTV OS source
         run: |
           cp pubspec.yaml build_app/pubspec.yaml
           cp lib/main.dart build_app/lib/main.dart
           cp android/AndroidManifest.xml build_app/android/app/src/main/AndroidManifest.xml
+          mkdir -p build_app/android/app/src/main/kotlin/com/mytvos/mytv_os
+          cp android/MainActivity.kt build_app/android/app/src/main/kotlin/com/mytvos/mytv_os/MainActivity.kt
           cd build_app
           flutter pub get
-      - name: Build APK
+      - name: Build release APK
         run: |
           cd build_app
           flutter build apk --release
