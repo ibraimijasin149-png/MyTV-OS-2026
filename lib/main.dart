@@ -667,40 +667,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 )),
             ]),
           )),
-          Positioned(
-            left: 0, top: 0, bottom: 0, width: 78,
-            child: Container(
-              decoration: BoxDecoration(
-                color: const Color(0xD91A1F27),
-                border: Border(right: BorderSide(color: _gold.withValues(alpha: .20))),
-                boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 18, offset: Offset(5, 0))],
-              ),
-              child: SafeArea(child: Column(children: [
-                const SizedBox(height: 12),
-                const Text('M', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w300, color: _gold, letterSpacing: 1)),
-                const SizedBox(height: 22),
-                _RailButton(icon: Icons.home_rounded, label: 'Home', selected: page == 0, onTap: () => setState(() { page = 0; previewBackground = null; })),
-                _RailButton(icon: Icons.apps_rounded, label: 'App', onTap: () => setState(() { page = 0; previewBackground = null; })),
-                _RailButton(icon: Icons.search_rounded, label: 'Cerca', onTap: _showAppSearch),
-                _RailButton(icon: Icons.star_rounded, label: 'Preferiti', onTap: _showFavorites),
-                _RailButton(icon: Icons.tune_rounded, label: 'Impostazioni', selected: page == 1, onTap: () => setState(() { page = 1; previewBackground = null; })),
-                const Spacer(),
-                _RailButton(icon: Icons.account_circle_outlined, label: 'Profilo', onTap: _showProfiles),
-                const SizedBox(height: 12),
-              ])),
-            ),
-          ),
-          if (page == 0) Positioned(
-            right: 20, bottom: 20,
-            child: FloatingActionButton.small(
-              heroTag: 'mytv_phone_remote',
-              tooltip: 'Telecomando telefono',
-              backgroundColor: const Color(0xFF272D36),
-              foregroundColor: _gold,
-              onPressed: _showPhoneRemote,
-              child: const Icon(Icons.gamepad_rounded),
-            ),
-          ),
           if (page == 1) Positioned.fill(child: Container(
             color: previewBackground ?? background,
             padding: const EdgeInsets.all(40),
@@ -788,6 +754,40 @@ class _HomeScreenState extends State<HomeScreen> {
               ]),
             ]),
           )),
+          Positioned(
+            left: 0, top: 0, bottom: 0, width: 78,
+            child: Container(
+              decoration: BoxDecoration(
+                color: const Color(0xD91A1F27),
+                border: Border(right: BorderSide(color: _gold.withValues(alpha: .20))),
+                boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 18, offset: Offset(5, 0))],
+              ),
+              child: SafeArea(child: Column(children: [
+                const SizedBox(height: 12),
+                const Text('M', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w300, color: _gold, letterSpacing: 1)),
+                const SizedBox(height: 22),
+                _RailButton(icon: Icons.home_rounded, label: 'Home', selected: page == 0, onTap: () => setState(() { page = 0; previewBackground = null; })),
+                _RailButton(icon: Icons.apps_rounded, label: 'App', onTap: () => setState(() { page = 0; previewBackground = null; })),
+                _RailButton(icon: Icons.search_rounded, label: 'Cerca', onTap: _showAppSearch),
+                _RailButton(icon: Icons.star_rounded, label: 'Preferiti', onTap: _showFavorites),
+                _RailButton(icon: Icons.tune_rounded, label: 'Impostazioni', selected: page == 1, onTap: () => setState(() { page = 1; previewBackground = null; })),
+                const Spacer(),
+                _RailButton(icon: Icons.account_circle_outlined, label: 'Profilo', onTap: _showProfiles),
+                const SizedBox(height: 12),
+              ])),
+            ),
+          ),
+          if (page == 0) Positioned(
+            right: 20, bottom: 20,
+            child: FloatingActionButton.small(
+              heroTag: 'mytv_phone_remote',
+              tooltip: 'Telecomando telefono',
+              backgroundColor: const Color(0xFF272D36),
+              foregroundColor: _gold,
+              onPressed: _showPhoneRemote,
+              child: const Icon(Icons.gamepad_rounded),
+            ),
+          ),
         ])),
       ),
     );
