@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:crypto/crypto.dart';
 
 void main() => runApp(const MyTvOsApp());
 
@@ -182,8 +183,121 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _saveFavorites() => _saveProfiles();
   Future<void> _saveBackground() => _saveProfiles();
 
+  String _pinHash(String pin) => sha256.convert(utf8.encode(pin)).toString();
+
+  Future<String?> _askPin({String title = 'Inserisci PIN', bool create = false}) async {
+    final controller = TextEditingController();
+    String? result;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: const Color(0xFF202630),
+        title: Text(title),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          obscureText: true,
+          keyboardType: TextInputType.number,
+          maxLength: 6,
+          decoration: InputDecoration(
+            hintText: create ? 'PIN di 4–6 cifre (facoltativo)' : 'PIN',
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Annulla')),
+          FilledButton(onPressed: () {
+            final value = controller.text.trim();
+            if (create && value.isEmpty) {
+              result = '';
+              Navigator.pop(dialogContext);
+            } else if (RegExp(r'^\\d{4,6}$').hasMatch(value)) {
+              result = value;
+              Navigator.pop(dialogContext);
+            }
+          }, child: const Text('Conferma')),
+        ],
+      ),
+    );
+    controller.dispose();
+    return result;
+  }
+
+  Future<void> _switchProfile(Map<String, dynamic> profile, BuildContext dialogContext) async {
+    final storedHash = profile['pinHash'] as String?;
+    if (storedHash != null && storedHash.isNotEmpty) {
+      final pin = await _askPin();
+      if (pin == null || _pinHash(pin) != storedHash) {
+        if (mounted && pin != null) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('PIN non corretto')));
+        }
+        return;
+      }
+    }
+    await _saveProfiles();
+    final id = profile['id'] as String;
+    final list = List<String>.from(profile['favorites'] as List? ?? []);
+    final color = profile['background'] as int?;
+    if (!mounted) return;
+    setState(() {
+      activeProfileId = id;
+      favorites = list;
+      background = color == null ? const Color(0xFF101216) : Color(color);
+      selected = 0;
+      menu = -1;
+    });
+    await _saveProfiles();
+    if (dialogContext.mounted) Navigator.pop(dialogContext);
+  }
+
+  Future<void> _editProfile(Map<String, dynamic> profile, StateSetter refresh) async {
+    final name = TextEditingController(text: profile['name'] as String? ?? '');
+    final pin = TextEditingController();
+    String avatar = profile['avatar'] as String? ?? '👤';
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, update) => AlertDialog(
+        backgroundColor: const Color(0xFF202630),
+        title: const Text('Modifica profilo'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: name, maxLength: 18, decoration: const InputDecoration(labelText: 'Nome')),
+          DropdownButtonFormField<String>(
+            value: avatar,
+            decoration: const InputDecoration(labelText: 'Avatar'),
+            items: ['👤','👨','👩','🧒','👧','🧑'].map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
+            onChanged: (v) { if (v != null) update(() => avatar = v); },
+          ),
+          TextField(controller: pin, obscureText: true, keyboardType: TextInputType.number, maxLength: 6,
+            decoration: const InputDecoration(labelText: 'Nuovo PIN (vuoto = senza PIN)')),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Annulla')),
+          FilledButton(onPressed: () async {
+            final n = name.text.trim();
+            if (n.isEmpty) return;
+            profile['name'] = n;
+            profile['avatar'] = avatar;
+            final value = pin.text.trim();
+            if (value.isEmpty) {
+              profile.remove('pinHash');
+            } else if (RegExp(r'^\\d{4,6}$').hasMatch(value)) {
+              profile['pinHash'] = _pinHash(value);
+            } else {
+              return;
+            }
+            await _saveProfiles();
+            refresh(() {});
+            if (ctx.mounted) Navigator.pop(ctx);
+          }, child: const Text('Salva')),
+        ],
+      )),
+    );
+    name.dispose();
+    pin.dispose();
+  }
+
   Future<void> _showProfiles() async {
     final nameController = TextEditingController();
+    final pinController = TextEditingController();
     String newAvatar = '👤';
     await showDialog<void>(
       context: context,
@@ -191,67 +305,73 @@ class _HomeScreenState extends State<HomeScreen> {
         builder: (dialogContext, refresh) => AlertDialog(
           backgroundColor: const Color(0xFF202630),
           title: const Text('Profili'),
-          content: SizedBox(width: 420, child: Column(mainAxisSize: MainAxisSize.min, children: [
+          content: SizedBox(width: 460, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
             ...profiles.map((profile) => ListTile(
               leading: CircleAvatar(
                 backgroundColor: Colors.white12,
                 child: Text(profile['avatar'] as String? ?? '👤', style: const TextStyle(fontSize: 20)),
               ),
               title: Text(profile['name'] as String? ?? 'Profilo'),
-              trailing: profile['id'] == activeProfileId
-                  ? const Icon(Icons.check_circle, color: _gold)
-                  : const Icon(Icons.chevron_right),
-              onTap: () async {
-                await _saveProfiles();
-                final id = profile['id'] as String;
-                final prefs = await SharedPreferences.getInstance();
-                final list = List<String>.from(profile['favorites'] as List? ?? []);
-                final color = profile['background'] as int?;
-                if (!mounted) return;
-                setState(() {
-                  activeProfileId = id;
-                  favorites = list;
-                  background = color == null ? const Color(0xFF101216) : Color(color);
-                  selected = 0;
-                  menu = -1;
-                });
-                await prefs.setString('mytv_active_profile_v1', id);
-                await _saveProfiles();
-                if (dialogContext.mounted) Navigator.pop(dialogContext);
-              },
+              subtitle: Text(profile['pinHash'] == null ? 'Senza PIN' : 'Protetto da PIN'),
+              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                IconButton(tooltip: 'Modifica', onPressed: () => _editProfile(profile, refresh), icon: const Icon(Icons.edit_outlined)),
+                IconButton(tooltip: 'Elimina', onPressed: profiles.length <= 1 ? null : () async {
+                  final confirm = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+                    title: const Text('Eliminare profilo?'),
+                    content: Text('Vuoi eliminare “${profile['name']}”?'),
+                    actions: [
+                      TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annulla')),
+                      FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Elimina')),
+                    ],
+                  ));
+                  if (confirm == true) {
+                    setState(() {
+                      profiles.removeWhere((p) => p['id'] == profile['id']);
+                      if (activeProfileId == profile['id']) {
+                        final fallback = profiles.first;
+                        activeProfileId = fallback['id'] as String;
+                        favorites = List<String>.from(fallback['favorites'] as List? ?? []);
+                        background = Color(fallback['background'] as int? ?? const Color(0xFF101216).toARGB32());
+                      }
+                    });
+                    await _saveProfiles();
+                    refresh(() {});
+                  }
+                }, icon: const Icon(Icons.delete_outline)),
+              ]),
+              onTap: () => _switchProfile(profile, dialogContext),
             )),
             const Divider(),
-            TextField(
-              controller: nameController,
-              maxLength: 18,
-              decoration: const InputDecoration(
-                labelText: 'Nome nuovo profilo',
-                hintText: 'Es. Bambini',
-              ),
-            ),
-            const SizedBox(height: 10),
+            TextField(controller: nameController, maxLength: 18,
+              decoration: const InputDecoration(labelText: 'Nome nuovo profilo', hintText: 'Es. Bambini')),
+            const SizedBox(height: 8),
             DropdownButtonFormField<String>(
               value: newAvatar,
               decoration: const InputDecoration(labelText: 'Avatar'),
               items: ['👤', '👨', '👩', '🧒', '👧', '🧑']
-                  .map((avatar) => DropdownMenuItem(value: avatar,
-                    child: Text(avatar, style: const TextStyle(fontSize: 22))))
+                  .map((avatar) => DropdownMenuItem(value: avatar, child: Text(avatar, style: const TextStyle(fontSize: 22))))
                   .toList(),
-              onChanged: (value) {
-                if (value != null) refresh(() => newAvatar = value);
-              },
+              onChanged: (value) { if (value != null) refresh(() => newAvatar = value); },
             ),
-          ])),
+            TextField(controller: pinController, obscureText: true, keyboardType: TextInputType.number, maxLength: 6,
+              decoration: const InputDecoration(labelText: 'PIN facoltativo (4–6 cifre)')),
+          ]))),
           actions: [
             TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Chiudi')),
             FilledButton(
               onPressed: () async {
                 final name = nameController.text.trim();
-                if (name.isEmpty || profiles.length >= 6) return;
+                final pin = pinController.text.trim();
+                if (name.isEmpty || profiles.length >= 6 ||
+                    (pin.isNotEmpty && !RegExp(r'^\\d{4,6}$').hasMatch(pin))) return;
                 final id = DateTime.now().microsecondsSinceEpoch.toString();
                 setState(() {
-                  profiles.add({'id': id, 'name': name, 'avatar': newAvatar,
-                    'favorites': <String>[], 'background': const Color(0xFF101216).toARGB32()});
+                  final profile = <String, dynamic>{
+                    'id': id, 'name': name, 'avatar': newAvatar,
+                    'favorites': <String>[], 'background': const Color(0xFF101216).toARGB32(),
+                  };
+                  if (pin.isNotEmpty) profile['pinHash'] = _pinHash(pin);
+                  profiles.add(profile);
                   activeProfileId = id;
                   favorites = [];
                   background = const Color(0xFF101216);
@@ -267,6 +387,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
     nameController.dispose();
+    pinController.dispose();
   }
 
   Future<void> _loadApps() async {
