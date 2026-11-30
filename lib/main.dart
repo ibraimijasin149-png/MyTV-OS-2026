@@ -567,20 +567,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 Text(clock, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w300,
                   letterSpacing: 1.2, color: Color(0xFF292D33))),
                 const SizedBox(width: 12),
-                GestureDetector(
-                  onTap: _showProfiles,
-                  child: CircleAvatar(radius: 16, backgroundColor: const Color(0xFFE8E8E4),
-                    child: Text(profiles.firstWhere((p) => p['id'] == activeProfileId,
-                      orElse: () => {'avatar': '👤'})['avatar'] as String,
-                      style: const TextStyle(fontSize: 16))),
+                IconButton(
+                  tooltip: 'Aggiungi applicazioni',
+                  onPressed: _showFavorites,
+                  icon: const Icon(Icons.add_circle, size: 34, color: Color(0xFF333840)),
                 ),
-                const SizedBox(width: 8),
-                if (favoriteApps.isNotEmpty)
-                  IconButton(
-                    tooltip: 'Aggiungi applicazioni',
-                    onPressed: _showFavorites,
-                    icon: const Icon(Icons.add_circle, size: 34, color: Color(0xFF333840)),
-                  ),
               ]),
               const SizedBox(height: 24),
               Expanded(
@@ -783,10 +774,23 @@ class _AppTile extends StatelessWidget {
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(children: [
-        Expanded(child: CustomPaint(
-          painter: _AppCoverPainter(app.name, app.packageName),
-          child: const SizedBox.expand(),
-        )),
+        Expanded(
+          child: app.icon != null && app.icon!.isNotEmpty
+            ? Image.memory(
+                base64Decode(app.icon!),
+                width: double.infinity,
+                height: double.infinity,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => CustomPaint(
+                  painter: _AppCoverPainter(app.name, app.packageName),
+                  child: const SizedBox.expand(),
+                ),
+              )
+            : CustomPaint(
+                painter: _AppCoverPainter(app.name, app.packageName),
+                child: const SizedBox.expand(),
+              ),
+        ),
         if (active) Padding(
           padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
           child: Text(app.name, maxLines: 1, overflow: TextOverflow.ellipsis,
