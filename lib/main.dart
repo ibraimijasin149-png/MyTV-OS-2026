@@ -56,7 +56,7 @@ class _IntroGateState extends State<IntroGate> {
   Widget build(BuildContext context) {
     if (stage == 2) return const HomeScreen();
     return Scaffold(
-      backgroundColor: stage == 0 ? const Color(0xFF101216) : const Color(0xFFF7F7F5),
+      backgroundColor: const Color(0xFFF5F5F2),
       body: Center(
         child: AnimatedSwitcher(
           duration: const Duration(milliseconds: 650),
@@ -111,11 +111,10 @@ class _HomeScreenState extends State<HomeScreen> {
   int selected = 0;
   int menu = -1;
   int page = 0;
-  Color background = const Color(0xFF101216);
+  Color background = const Color(0xFFF5F5F2);
   Color? previewBackground;
   String clock = '';
   Timer? clockTimer;
-  final focus = FocusNode();
   static const _favoritesKey = 'mytv_favorites_v1';
   static const _backgroundKey = 'mytv_background_v1';
   static const _profilesKey = 'mytv_profiles_v1';
@@ -129,9 +128,8 @@ class _HomeScreenState extends State<HomeScreen> {
     clockTimer = Timer.periodic(const Duration(seconds: 15), (_) => _updateClock());
     _loadPreferences();
     _loadApps();
-    WidgetsBinding.instance.addPostFrameCallback((_) => focus.requestFocus());
   }
-  @override void dispose() { clockTimer?.cancel(); focus.dispose(); super.dispose(); }
+  @override void dispose() { clockTimer?.cancel(); super.dispose(); }
 
   void _updateClock() {
     final now = TimeOfDay.now();
@@ -149,13 +147,18 @@ class _HomeScreenState extends State<HomeScreen> {
       try {
         final decoded = jsonDecode(encodedProfiles) as List<dynamic>;
         profiles = decoded.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+        for (final profile in profiles) {
+          if (profile['background'] == 0xFF101216) {
+            profile['background'] = const Color(0xFFF5F5F2).toARGB32();
+          }
+        }
       } catch (_) {
         profiles = [];
       }
     }
     if (profiles.isEmpty) {
       profiles = [{'id': 'main', 'name': 'Principale', 'avatar': '👤',
-        'favorites': savedFavorites ?? <String>[], 'background': savedBackground ?? background.toARGB32()}];
+        'favorites': savedFavorites ?? <String>[], 'background': savedBackground == 0xFF101216 ? const Color(0xFFF5F5F2).toARGB32() : (savedBackground ?? background.toARGB32())}];
     }
     activeProfileId = prefs.getString('mytv_active_profile_v1') ?? (profiles.first['id'] as String);
     final active = profiles.firstWhere((p) => p['id'] == activeProfileId, orElse: () => profiles.first);
@@ -163,7 +166,7 @@ class _HomeScreenState extends State<HomeScreen> {
       activeProfileId = active['id'] as String;
       favorites = List<String>.from(active['favorites'] as List? ?? savedFavorites ?? []);
       final colorValue = active['background'] as int? ?? savedBackground;
-      if (colorValue != null) background = Color(colorValue);
+      if (colorValue != null) background = Color(colorValue == 0xFF101216 ? const Color(0xFFF5F5F2).toARGB32() : colorValue);
     });
     await _saveProfiles();
   }
@@ -242,7 +245,7 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() {
       activeProfileId = id;
       favorites = list;
-      background = color == null ? const Color(0xFF101216) : Color(color);
+      background = color == null ? const Color(0xFFF5F5F2) : Color(color == 0xFF101216 ? const Color(0xFFF5F5F2).toARGB32() : color);
       selected = 0;
       menu = -1;
     });
@@ -332,7 +335,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         final fallback = profiles.first;
                         activeProfileId = fallback['id'] as String;
                         favorites = List<String>.from(fallback['favorites'] as List? ?? []);
-                        background = Color(fallback['background'] as int? ?? const Color(0xFF101216).toARGB32());
+                        background = Color(fallback['background'] as int? ?? const Color(0xFFF5F5F2).toARGB32());
                       }
                     });
                     await _saveProfiles();
@@ -369,13 +372,13 @@ class _HomeScreenState extends State<HomeScreen> {
                 setState(() {
                   final profile = <String, dynamic>{
                     'id': id, 'name': name, 'avatar': newAvatar,
-                    'favorites': <String>[], 'background': const Color(0xFF101216).toARGB32(),
+                    'favorites': <String>[], 'background': const Color(0xFFF5F5F2).toARGB32(),
                   };
                   if (pin.isNotEmpty) profile['pinHash'] = _pinHash(pin);
                   profiles.add(profile);
                   activeProfileId = id;
                   favorites = [];
-                  background = const Color(0xFF101216);
+                  background = const Color(0xFFF5F5F2);
                   selected = 0;
                 });
                 await _saveProfiles();
@@ -398,12 +401,7 @@ class _HomeScreenState extends State<HomeScreen> {
       final found = raw.map((e) => TvApp(e['name'] as String, e['packageName'] as String, e['icon'] as String?)).toList();
       setState(() {
         installedApps = found;
-        if (favorites.isEmpty) {
-          favorites = _fallback.map((a) => a.packageName).where((p) => found.any((a) => a.packageName == p)).take(5).toList();
-          if (favorites.isEmpty) favorites = found.take(5).map((a) => a.packageName).toList();
-        } else {
-          favorites = favorites.where((p) => found.any((a) => a.packageName == p)).take(5).toList();
-        }
+        favorites = favorites.where((p) => found.any((a) => a.packageName == p)).toList();
         if (selected >= found.length) selected = 0;
       });
       _saveFavorites();
@@ -415,90 +413,6 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _launch(TvApp app) async {
     try { await _nativeApps.invokeMethod('launchApp', {'packageName': app.packageName}); }
     on PlatformException { }
-  }
-
-  void _key(KeyEvent event) {
-    if (event is! KeyDownEvent) return;
-    final k = event.logicalKey;
-    if (k == LogicalKeyboardKey.escape || k == LogicalKeyboardKey.goBack) {
-      if (page == 1) setState(() { page = 0; previewBackground = null; });
-      return;
-    }
-    if (installedApps.isEmpty) return;
-    setState(() {
-      if (k == LogicalKeyboardKey.arrowLeft) {
-        selected = (selected - 1 + installedApps.length) % installedApps.length;
-      } else if (k == LogicalKeyboardKey.arrowRight) {
-        selected = (selected + 1) % installedApps.length;
-      } else if (k == LogicalKeyboardKey.arrowDown) {
-        selected = (selected + 5) % installedApps.length;
-      } else if (k == LogicalKeyboardKey.arrowUp) {
-        selected = (selected - 5 + installedApps.length) % installedApps.length;
-      }
-    });
-    if (k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.select) {
-      _launch(installedApps[selected]);
-    }
-  }
-
-  Future<void> _showPhoneRemote() async {
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, refresh) {
-          void move(int delta) {
-            if (installedApps.isEmpty) return;
-            setState(() => selected = (selected + delta + installedApps.length) % installedApps.length);
-            refresh(() {});
-          }
-          Widget key(IconData icon, String label, VoidCallback action) => SizedBox(
-            width: 66, height: 58,
-            child: FilledButton.tonal(
-              style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFF303844),
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-              ),
-              onPressed: action,
-              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Icon(icon, size: 22, color: _gold),
-                Text(label, style: const TextStyle(fontSize: 9)),
-              ]),
-            ),
-          );
-          return AlertDialog(
-            backgroundColor: const Color(0xFF1B2028),
-            title: const Text('Telecomando telefono'),
-            content: SizedBox(width: 250, child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Text(installedApps.isEmpty ? 'Nessuna app' : 'Selezionata: ${installedApps[selected].name}',
-                textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70)),
-              const SizedBox(height: 18),
-              key(Icons.keyboard_arrow_up_rounded, 'Su', () => move(-5)),
-              const SizedBox(height: 7),
-              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                key(Icons.keyboard_arrow_left_rounded, 'Sinistra', () => move(-1)),
-                const SizedBox(width: 8),
-                key(Icons.circle_outlined, 'OK · 2 tocchi', () {
-                  if (installedApps.isNotEmpty) _launch(installedApps[selected]);
-                }),
-                const SizedBox(width: 8),
-                key(Icons.keyboard_arrow_right_rounded, 'Destra', () => move(1)),
-              ]),
-              const SizedBox(height: 7),
-              key(Icons.keyboard_arrow_down_rounded, 'Giù', () => move(5)),
-              const SizedBox(height: 16),
-              Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-                TextButton.icon(onPressed: () { setState(() { page = 0; }); Navigator.pop(ctx); },
-                  icon: const Icon(Icons.home_outlined), label: const Text('Home')),
-                TextButton.icon(onPressed: () => Navigator.pop(ctx),
-                  icon: const Icon(Icons.arrow_back), label: const Text('Indietro')),
-              ]),
-            ])),
-            actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Chiudi'))],
-          );
-        },
-      ),
-    );
   }
 
   List<TvApp> get favoriteApps => favorites.map((p) => installedApps.where((a) => a.packageName == p).firstOrNull).whereType<TvApp>().toList();
@@ -548,12 +462,30 @@ class _HomeScreenState extends State<HomeScreen> {
     controller.dispose();
   }
 
+  Future<void> _removeFromLauncher(TvApp app) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Rimuovere da MyTV OS?'),
+        content: Text('“${app.name}” verrà tolta dalla schermata MyTV OS, ma resterà installata sul telefono.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annulla')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Rimuovi')),
+        ],
+      ),
+    );
+    if (confirm == true && mounted) {
+      setState(() => favorites.remove(app.packageName));
+      await _saveFavorites();
+    }
+  }
+
   Future<void> _showFavorites() async {
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         backgroundColor: const Color(0xFF202630),
-        title: const Text('Gestisci preferiti'),
+        title: const Text('Aggiungi applicazioni'),
         content: SizedBox(width: 420, child: ListView(
           shrinkWrap: true,
           children: installedApps.map((app) {
@@ -565,7 +497,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 Image.memory(base64Decode(app.icon!), width: 30, height: 30),
               onChanged: (value) {
                 setState(() {
-                  if (value == true && favorites.length < 5) {
+                  if (value == true && !favorites.contains(app.packageName)) {
                     favorites.add(app.packageName);
                   } else if (value == false) {
                     favorites.remove(app.packageName);
@@ -587,95 +519,87 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
-    return KeyboardListener(
-      focusNode: focus, onKeyEvent: _key,
-      child: Scaffold(
+    return Scaffold(
         backgroundColor: previewBackground ?? background,
         body: SafeArea(child: Stack(children: [
           Positioned.fill(child: Padding(
-            padding: EdgeInsets.fromLTRB((size.width * .055).clamp(104.0, 132.0), 26, size.width * .055, 24),
+            padding: EdgeInsets.fromLTRB((size.width < 600 ? 88.0 : (size.width * .055).clamp(104.0, 132.0)), 20, 20, 20),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                const Text('MyTV', style: TextStyle(fontSize: 25, fontWeight: FontWeight.w300, letterSpacing: 2.4)),
-                const SizedBox(width: 7), Container(width: 25, height: 2, color: _gold),
-                const Spacer(), Text(clock, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w300, letterSpacing: 1.4)),
-                const SizedBox(width: 18),
+                const Text('MyTV', style: TextStyle(fontSize: 25, fontWeight: FontWeight.w300,
+                  fontStyle: FontStyle.italic, letterSpacing: 2.4, color: Color(0xFF292D33))),
+                const SizedBox(width: 7),
+                Container(width: 25, height: 2, color: _gold),
+                const Spacer(),
+                Text(clock, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w300,
+                  letterSpacing: 1.2, color: Color(0xFF292D33))),
+                const SizedBox(width: 12),
                 GestureDetector(
                   onTap: _showProfiles,
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    CircleAvatar(radius: 17, backgroundColor: const Color(0xFF343A43),
-                      child: Text(profiles.firstWhere((p) => p['id'] == activeProfileId, orElse: () => {'avatar': '👤'})['avatar'] as String,
-                        style: const TextStyle(fontSize: 17))),
-                    const SizedBox(width: 7),
-                    Text(activeProfileName, style: const TextStyle(fontSize: 12, color: Colors.white70)),
-                  ]),
+                  child: CircleAvatar(radius: 16, backgroundColor: const Color(0xFFE8E8E4),
+                    child: Text(profiles.firstWhere((p) => p['id'] == activeProfileId,
+                      orElse: () => {'avatar': '👤'})['avatar'] as String,
+                      style: const TextStyle(fontSize: 16))),
+                ),
+                const SizedBox(width: 8),
+                IconButton(
+                  tooltip: 'Aggiungi applicazioni',
+                  onPressed: _showFavorites,
+                  icon: const Icon(Icons.add_circle, size: 34, color: Color(0xFF333840)),
                 ),
               ]),
-              const SizedBox(height: 36),
-              const Text('I tuoi preferiti', style: TextStyle(fontSize: 15, color: Colors.white60, letterSpacing: .5)),
-              const SizedBox(height: 15),
-              SizedBox(height: size.height * .19, child: favoriteApps.isEmpty
-                ? const Align(alignment: Alignment.centerLeft, child: Text('Le app preferite appariranno qui', style: TextStyle(color: Colors.white38)))
-                : ReorderableListView.builder(
-                    scrollDirection: Axis.horizontal,
-                    buildDefaultDragHandles: true,
-                    itemCount: favoriteApps.length,
-                    onReorder: (oldIndex, newIndex) {
-                      setState(() {
-                        if (newIndex > oldIndex) newIndex--;
-                        final item = favorites.removeAt(oldIndex);
-                        favorites.insert(newIndex, item);
-                      });
-                      _saveFavorites();
-                    },
-                    itemBuilder: (context, index) {
-                      final app = favoriteApps[index];
-                      return SizedBox(
-                        key: ValueKey(app.packageName),
-                        width: size.width * .165,
-                        child: Padding(
-                          padding: const EdgeInsets.only(right: 12),
-                          child: _AppTile(app: app, active: installedApps.indexOf(app) == selected, large: true,
-                            onTap: () { setState(() => selected = installedApps.indexOf(app)); },
-                            onDoubleTap: () => _launch(app)),
-                        ),
-                      );
-                    },
-                  )),
-              const SizedBox(height: 31),
-              const Text('Applicazioni', style: TextStyle(fontSize: 15, color: Colors.white60, letterSpacing: .5)),
-              const SizedBox(height: 17),
-              Expanded(child: installedApps.isEmpty
-                ? const Center(child: Text('Nessuna applicazione trovata', style: TextStyle(color: Colors.white54)))
-                : GridView.builder(
-                  physics: const BouncingScrollPhysics(),
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 5, childAspectRatio: 1.5, crossAxisSpacing: 18, mainAxisSpacing: 18),
-                  itemCount: installedApps.length,
-                  itemBuilder: (context, i) => _AppTile(app: installedApps[i], active: selected == i,
-                    onTap: () => setState(() => selected = i),
-                    onDoubleTap: () => _launch(installedApps[i])),
-                )),
+              const SizedBox(height: 24),
+              Expanded(
+                child: favoriteApps.isEmpty
+                  ? Center(
+                      child: IconButton(
+                        tooltip: 'Aggiungi applicazioni',
+                        onPressed: _showFavorites,
+                        icon: const Icon(Icons.add_circle_outline_rounded, size: 76, color: Color(0xFF30343A)),
+                      ),
+                    )
+                  : GridView.builder(
+                      physics: const BouncingScrollPhysics(),
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: size.width < 600 ? 3 : 5,
+                        childAspectRatio: size.width < 600 ? 0.95 : 1.25,
+                        crossAxisSpacing: size.width < 600 ? 12 : 20,
+                        mainAxisSpacing: size.width < 600 ? 14 : 20,
+                      ),
+                      itemCount: favoriteApps.length,
+                      itemBuilder: (context, i) {
+                        final app = favoriteApps[i];
+                        return _AppTile(
+                          app: app,
+                          active: selected == i,
+                          onTap: () => setState(() => selected = i),
+                          onDoubleTap: () => _launch(app),
+                          onLongPress: () => _removeFromLauncher(app),
+                        );
+                      },
+                    ),
+              ),
             ]),
           )),
           if (page == 1) Positioned.fill(child: Container(
             color: previewBackground ?? background,
-            padding: const EdgeInsets.all(40),
+            padding: const EdgeInsets.fromLTRB(96, 30, 24, 24),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                const Text('Impostazioni', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w300)),
+                const Text('Impostazioni', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w300, color: Color(0xFF292D33))),
                 const Spacer(),
                 IconButton(onPressed: () => setState(() { previewBackground = null; page = 0; }), icon: const Icon(Icons.close)),
               ]),
               const SizedBox(height: 8),
-              Text('Profilo: $activeProfileName', style: const TextStyle(color: Colors.white60)),
+              Text('Profilo: $activeProfileName', style: const TextStyle(color: Color(0xFF666A70))),
               const SizedBox(height: 28),
-              const Text('Aspetto', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w500)),
+              const Text('Aspetto', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w500, color: Color(0xFF292D33))),
               const SizedBox(height: 8),
-              const Text('Scegli uno sfondo e guarda l’anteprima prima di salvarlo.', style: TextStyle(color: Colors.white60)),
+              const Text('Scegli uno sfondo e guarda l’anteprima prima di salvarlo.', style: TextStyle(color: Color(0xFF666A70))),
               const SizedBox(height: 18),
               Wrap(spacing: 14, runSpacing: 14, children: [
                 for (final c in const [
-                  Color(0xFF101216), Color(0xFF123B42), Color(0xFF33254B),
+                  Color(0xFFF5F5F2), Color(0xFF123B42), Color(0xFF33254B),
                   Color(0xFF45484D), Color(0xFF7A6546), Color(0xFFE8E7E2),
                   Color(0xFF18304A), Color(0xFF4A2636), Color(0xFF263B2F),
                   Color(0xFFB7C5CC), Color(0xFF202A38), Color(0xFFD8C9AD),
@@ -700,7 +624,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
               ]),
               const Spacer(),
-              const Text('Le applicazioni installate vengono rilevate automaticamente.', style: TextStyle(color: Colors.white54)),
+              const Text('Le applicazioni installate vengono rilevate automaticamente.', style: TextStyle(color: Color(0xFF777B80))),
               const SizedBox(height: 16),
               Wrap(spacing: 12, children: [
                 OutlinedButton(
@@ -722,7 +646,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     );
                     if (confirm == true && mounted) {
                       setState(() {
-                        background = const Color(0xFF101216);
+                        background = const Color(0xFFF5F5F2);
                         previewBackground = null;
                       });
                       await _saveBackground();
@@ -749,7 +673,6 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Container(
               decoration: BoxDecoration(
                 color: const Color(0xD91A1F27),
-                border: Border(right: BorderSide(color: _gold.withValues(alpha: .20))),
                 boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 18, offset: Offset(5, 0))],
               ),
               child: SafeArea(child: Column(children: [
@@ -767,19 +690,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ])),
             ),
           ),
-          if (page == 0) Positioned(
-            right: 20, bottom: 20,
-            child: FloatingActionButton.small(
-              heroTag: 'mytv_phone_remote',
-              tooltip: 'Telecomando telefono',
-              backgroundColor: const Color(0xFF272D36),
-              foregroundColor: _gold,
-              onPressed: _showPhoneRemote,
-              child: const Icon(Icons.gamepad_rounded),
-            ),
-          ),
         ])),
-      ),
     );
   }
 }
@@ -813,13 +724,15 @@ class _AppTile extends StatelessWidget {
   final bool large;
   final VoidCallback onTap;
   final VoidCallback onDoubleTap;
+  final VoidCallback onLongPress;
   const _AppTile({required this.app, required this.active, required this.onTap,
-    required this.onDoubleTap, this.large = false});
+    required this.onDoubleTap, required this.onLongPress, this.large = false});
 
   @override
   Widget build(BuildContext context) => GestureDetector(
     onTap: onTap,
     onDoubleTap: onDoubleTap,
+    onLongPress: onLongPress,
     child: AnimatedContainer(
       duration: const Duration(milliseconds: 220),
       curve: Curves.easeOutCubic,
@@ -827,7 +740,6 @@ class _AppTile extends StatelessWidget {
       decoration: BoxDecoration(
         color: const Color(0xFF202630),
         borderRadius: BorderRadius.circular(large ? 22 : 18),
-        border: Border.all(color: active ? _gold.withValues(alpha: .92) : Colors.white.withValues(alpha: .10), width: active ? 1.7 : 1),
         boxShadow: active ? [BoxShadow(color: _gold.withValues(alpha: .16), blurRadius: 24, spreadRadius: 1)] : const [],
       ),
       clipBehavior: Clip.antiAlias,
