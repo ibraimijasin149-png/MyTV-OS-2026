@@ -17,9 +17,9 @@ class MyTvOsApp extends StatelessWidget {
   Widget build(BuildContext context) => MaterialApp(
     title: 'MyTV OS',
     debugShowCheckedModeBanner: false,
-    theme: ThemeData.dark(useMaterial3: true).copyWith(
-      scaffoldBackgroundColor: const Color(0xFF101216),
-      colorScheme: const ColorScheme.dark(primary: _gold, surface: Color(0xFF191D23)),
+    theme: ThemeData.light(useMaterial3: true).copyWith(
+      scaffoldBackgroundColor: const Color(0xFFFFFFFF),
+      colorScheme: const ColorScheme.light(primary: _gold, surface: Color(0xFFFFFFFF)),
     ),
     home: const IntroGate(),
   );
@@ -56,7 +56,7 @@ class _IntroGateState extends State<IntroGate> {
   Widget build(BuildContext context) {
     if (stage == 2) return const HomeScreen();
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F5F2),
+      backgroundColor: const Color(0xFFFFFFFF),
       body: Center(
         child: AnimatedSwitcher(
           duration: const Duration(milliseconds: 650),
@@ -104,7 +104,7 @@ class _HomeScreenState extends State<HomeScreen> {
   int selected = 0;
   int menu = -1;
   int page = 0;
-  Color background = const Color(0xFFF5F5F2);
+  Color background = const Color(0xFFFFFFFF);
   Color? previewBackground;
   String clock = '';
   Timer? clockTimer;
@@ -133,6 +133,32 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _loadPreferences() async {
     final prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
+
+    // Reset una tantum dei profili/account interni di MyTV OS.
+    // Non modifica gli account Android o quelli delle app installate.
+    const resetKey = 'mytv_clean_start_v3';
+    final alreadyReset = prefs.getBool(resetKey) ?? false;
+    if (!alreadyReset) {
+      await prefs.remove(_profilesKey);
+      await prefs.remove(_favoritesKey);
+      await prefs.remove(_backgroundKey);
+      await prefs.remove('mytv_active_profile_v1');
+      profiles = [{
+        'id': 'main',
+        'name': 'Principale',
+        'avatar': '👤',
+        'favorites': <String>[],
+        'background': const Color(0xFFFFFFFF).toARGB32(),
+      }];
+      activeProfileId = 'main';
+      favorites = [];
+      background = const Color(0xFFFFFFFF);
+      await prefs.setBool(resetKey, true);
+      await _saveProfiles();
+      if (mounted) setState(() {});
+      return;
+    }
+
     final savedFavorites = prefs.getStringList(_favoritesKey);
     final savedBackground = prefs.getInt(_backgroundKey);
     final encodedProfiles = prefs.getString(_profilesKey);
@@ -140,25 +166,18 @@ class _HomeScreenState extends State<HomeScreen> {
       try {
         final decoded = jsonDecode(encodedProfiles) as List<dynamic>;
         profiles = decoded.map((e) => Map<String, dynamic>.from(e as Map)).toList();
-        for (final profile in profiles) {
-          if (profile['background'] == 0xFF101216) {
-            profile['background'] = const Color(0xFFF5F5F2).toARGB32();
-          }
-        }
       } catch (_) {
         profiles = [];
       }
     }
     if (profiles.isEmpty) {
-      profiles = [{'id': 'main', 'name': 'Principale', 'avatar': '👤',
-        'favorites': savedFavorites ?? <String>[], 'background': savedBackground == 0xFF101216 ? const Color(0xFFF5F5F2).toARGB32() : (savedBackground ?? background.toARGB32())}];
-    }
-    final launcherWasReset = prefs.getBool('mytv_launcher_empty_v2') ?? false;
-    if (!launcherWasReset) {
-      for (final profile in profiles) {
-        profile['favorites'] = <String>[];
-      }
-      await prefs.setBool('mytv_launcher_empty_v2', true);
+      profiles = [{
+        'id': 'main',
+        'name': 'Principale',
+        'avatar': '👤',
+        'favorites': <String>[],
+        'background': const Color(0xFFFFFFFF).toARGB32(),
+      }];
     }
     activeProfileId = prefs.getString('mytv_active_profile_v1') ?? (profiles.first['id'] as String);
     final active = profiles.firstWhere((p) => p['id'] == activeProfileId, orElse: () => profiles.first);
@@ -166,7 +185,7 @@ class _HomeScreenState extends State<HomeScreen> {
       activeProfileId = active['id'] as String;
       favorites = List<String>.from(active['favorites'] as List? ?? savedFavorites ?? []);
       final colorValue = active['background'] as int? ?? savedBackground;
-      if (colorValue != null) background = Color(colorValue == 0xFF101216 ? const Color(0xFFF5F5F2).toARGB32() : colorValue);
+      background = colorValue == null ? const Color(0xFFFFFFFF) : Color(colorValue);
     });
     await _saveProfiles();
   }
