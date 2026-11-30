@@ -906,6 +906,10 @@ class _AppTile extends StatelessWidget {
       decoration: BoxDecoration(
         color: const Color(0xFF202630),
         borderRadius: BorderRadius.circular(large ? 18 : 14),
+        border: Border.all(
+          color: active ? _gold.withValues(alpha: .92) : const Color(0xFF9CA3AD).withValues(alpha: .35),
+          width: active ? 1.7 : 1,
+        ),
         boxShadow: active ? [BoxShadow(color: _gold.withValues(alpha: .16), blurRadius: 24, spreadRadius: 1)] : const [],
       ),
       clipBehavior: Clip.antiAlias,
