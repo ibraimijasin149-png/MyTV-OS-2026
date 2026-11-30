@@ -116,6 +116,10 @@ class _HomeScreenState extends State<HomeScreen> {
   final focus = FocusNode();
   static const _favoritesKey = 'mytv_favorites_v1';
   static const _backgroundKey = 'mytv_background_v1';
+  static const _profilesKey = 'mytv_profiles_v1';
+  List<Map<String, dynamic>> profiles = [];
+  String activeProfileId = 'main';
+  String get activeProfileName => profiles.firstWhere((p) => p['id'] == activeProfileId, orElse: () => {'name': 'Principale'})['name'] as String;
 
   @override void initState() {
     super.initState();
@@ -138,20 +142,118 @@ class _HomeScreenState extends State<HomeScreen> {
     if (!mounted) return;
     final savedFavorites = prefs.getStringList(_favoritesKey);
     final savedBackground = prefs.getInt(_backgroundKey);
+    final encodedProfiles = prefs.getString(_profilesKey);
+    if (encodedProfiles != null) {
+      try {
+        final decoded = jsonDecode(encodedProfiles) as List<dynamic>;
+        profiles = decoded.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      } catch (_) {
+        profiles = [];
+      }
+    }
+    if (profiles.isEmpty) {
+      profiles = [{'id': 'main', 'name': 'Principale', 'avatar': '👤',
+        'favorites': savedFavorites ?? <String>[], 'background': savedBackground ?? background.toARGB32()}];
+    }
+    activeProfileId = prefs.getString('mytv_active_profile_v1') ?? (profiles.first['id'] as String);
+    final active = profiles.firstWhere((p) => p['id'] == activeProfileId, orElse: () => profiles.first);
     setState(() {
-      if (savedFavorites != null) favorites = savedFavorites.take(5).toList();
-      if (savedBackground != null) background = Color(savedBackground);
+      activeProfileId = active['id'] as String;
+      favorites = List<String>.from(active['favorites'] as List? ?? savedFavorites ?? []);
+      final colorValue = active['background'] as int? ?? savedBackground;
+      if (colorValue != null) background = Color(colorValue);
     });
+    await _saveProfiles();
   }
 
-  Future<void> _saveFavorites() async {
+  Future<void> _saveProfiles() async {
     final prefs = await SharedPreferences.getInstance();
+    final active = profiles.indexWhere((p) => p['id'] == activeProfileId);
+    if (active >= 0) {
+      profiles[active]['favorites'] = List<String>.from(favorites);
+      profiles[active]['background'] = background.toARGB32();
+    }
+    await prefs.setString(_profilesKey, jsonEncode(profiles));
+    await prefs.setString('mytv_active_profile_v1', activeProfileId);
     await prefs.setStringList(_favoritesKey, favorites);
+    await prefs.setInt(_backgroundKey, background.toARGB32());
   }
 
-  Future<void> _saveBackground() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt(_backgroundKey, background.toARGB32());
+  Future<void> _saveFavorites() => _saveProfiles();
+  Future<void> _saveBackground() => _saveProfiles();
+
+  Future<void> _showProfiles() async {
+    final nameController = TextEditingController();
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, refresh) => AlertDialog(
+          backgroundColor: const Color(0xFF202630),
+          title: const Text('Profili'),
+          content: SizedBox(width: 420, child: Column(mainAxisSize: MainAxisSize.min, children: [
+            ...profiles.map((profile) => ListTile(
+              leading: CircleAvatar(
+                backgroundColor: Colors.white12,
+                child: Text(profile['avatar'] as String? ?? '👤', style: const TextStyle(fontSize: 20)),
+              ),
+              title: Text(profile['name'] as String? ?? 'Profilo'),
+              trailing: profile['id'] == activeProfileId
+                  ? const Icon(Icons.check_circle, color: _gold)
+                  : const Icon(Icons.chevron_right),
+              onTap: () async {
+                await _saveProfiles();
+                final id = profile['id'] as String;
+                final prefs = await SharedPreferences.getInstance();
+                final list = List<String>.from(profile['favorites'] as List? ?? []);
+                final color = profile['background'] as int?;
+                if (!mounted) return;
+                setState(() {
+                  activeProfileId = id;
+                  favorites = list;
+                  background = color == null ? const Color(0xFF101216) : Color(color);
+                  selected = 0;
+                  menu = -1;
+                });
+                await prefs.setString('mytv_active_profile_v1', id);
+                await _saveProfiles();
+                if (dialogContext.mounted) Navigator.pop(dialogContext);
+              },
+            )),
+            const Divider(),
+            TextField(
+              controller: nameController,
+              maxLength: 18,
+              decoration: const InputDecoration(
+                labelText: 'Nome nuovo profilo',
+                hintText: 'Es. Bambini',
+              ),
+            ),
+          ])),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Chiudi')),
+            FilledButton(
+              onPressed: () async {
+                final name = nameController.text.trim();
+                if (name.isEmpty || profiles.length >= 6) return;
+                final id = DateTime.now().microsecondsSinceEpoch.toString();
+                setState(() {
+                  profiles.add({'id': id, 'name': name, 'avatar': '👤',
+                    'favorites': <String>[], 'background': const Color(0xFF101216).toARGB32()});
+                  activeProfileId = id;
+                  favorites = [];
+                  background = const Color(0xFF101216);
+                  selected = 0;
+                });
+                await _saveProfiles();
+                if (dialogContext.mounted) Navigator.pop(dialogContext);
+              },
+              child: const Text('Crea profilo'),
+            ),
+          ],
+        ),
+      ),
+    );
+    nameController.dispose();
   }
 
   Future<void> _loadApps() async {
@@ -313,7 +415,16 @@ class _HomeScreenState extends State<HomeScreen> {
                 const SizedBox(width: 7), Container(width: 25, height: 2, color: _gold),
                 const Spacer(), Text(clock, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w300, letterSpacing: 1.4)),
                 const SizedBox(width: 18),
-                const CircleAvatar(radius: 17, backgroundColor: Color(0xFF343A43), child: Icon(Icons.person_outline, size: 19)),
+                GestureDetector(
+                  onTap: _showProfiles,
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    CircleAvatar(radius: 17, backgroundColor: const Color(0xFF343A43),
+                      child: Text(profiles.firstWhere((p) => p['id'] == activeProfileId, orElse: () => {'avatar': '👤'})['avatar'] as String,
+                        style: const TextStyle(fontSize: 17))),
+                    const SizedBox(width: 7),
+                    Text(activeProfileName, style: const TextStyle(fontSize: 12, color: Colors.white70)),
+                  ]),
+                ),
               ]),
               const SizedBox(height: 36),
               const Text('I tuoi preferiti', style: TextStyle(fontSize: 15, color: Colors.white60, letterSpacing: .5)),
