@@ -711,7 +711,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 _RailButton(icon: Icons.add_rounded, label: 'Gestisci app', onTap: _showFavorites),
                 _RailButton(icon: Icons.tune_rounded, label: 'Impostazioni', selected: page == 1, onTap: () => setState(() { page = 1; previewBackground = null; })),
                 const Spacer(),
-                _RailButton(icon: Icons.account_circle_outlined, label: 'Profilo', onTap: _showProfiles),
                 const SizedBox(height: 12),
               ])),
             ),
