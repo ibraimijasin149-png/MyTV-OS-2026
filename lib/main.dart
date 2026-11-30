@@ -102,7 +102,6 @@ class _HomeScreenState extends State<HomeScreen> {
   List<TvApp> installedApps = [];
   List<String> favorites = [];
   int selected = 0;
-  int menu = -1;
   int page = 0;
   Color background = const Color(0xFFF5F5F2);
   Color? previewBackground;
@@ -574,7 +573,7 @@ class _HomeScreenState extends State<HomeScreen> {
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, refresh) {
           final query = controller.text.trim().toLowerCase();
-          final matches = installedApps.where((app) => app.name.toLowerCase().contains(query)).take(8).toList();
+          final matches = favoriteApps.where((app) => app.name.toLowerCase().contains(query)).take(8).toList();
           return AlertDialog(
             backgroundColor: const Color(0xFF202630),
             title: const Text('Cerca applicazioni'),
@@ -634,44 +633,53 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _showFavorites() async {
     await showDialog<void>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: const Color(0xFF202630),
-        title: const Text('Le tue applicazioni'),
-        content: SizedBox(width: 420, child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Text('Seleziona le app da mostrare su MyTV OS. Togli la spunta per rimuoverle solo da qui.',
-            style: TextStyle(color: Colors.white70, fontSize: 12)),
-          const SizedBox(height: 10),
-          Flexible(child: ListView(
-          shrinkWrap: true,
-          children: installedApps.map((app) {
-            final chosen = favorites.contains(app.packageName);
-            return CheckboxListTile(
-              value: chosen,
-              title: Text(app.name),
-              secondary: app.icon == null ? const Icon(Icons.apps) :
-                Image.memory(base64Decode(app.icon!), width: 30, height: 30),
-              onChanged: (value) {
-                setState(() {
-                  if (value == true && !favorites.contains(app.packageName)) {
-                    favorites.add(app.packageName);
-                  } else if (value == false) {
-                    favorites.remove(app.packageName);
-                  }
-                });
-                _saveFavorites();
-                Navigator.pop(dialogContext);
-                _showFavorites();
-              },
-            );
-          }).toList(),
-          )),
-        ]),
-        actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Fine'))],
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, refresh) => AlertDialog(
+          backgroundColor: const Color(0xFF202630),
+          title: const Text('Le tue applicazioni'),
+          content: SizedBox(
+            width: 420,
+            height: 420,
+            child: installedApps.isEmpty
+              ? const Center(child: Text('Non sono state trovate applicazioni compatibili.'))
+              : Column(children: [
+                  const Text(
+                    'Seleziona le app da mostrare su MyTV OS. Togli la spunta per rimuoverle solo da qui: resteranno installate sul telefono.',
+                    style: TextStyle(color: Colors.white70, fontSize: 12),
+                  ),
+                  const SizedBox(height: 10),
+                  Expanded(child: ListView(
+                    children: installedApps.map((app) {
+                      final chosen = favorites.contains(app.packageName);
+                      return CheckboxListTile(
+                        value: chosen,
+                        title: Text(app.name),
+                        secondary: app.icon == null
+                          ? const Icon(Icons.apps)
+                          : Image.memory(base64Decode(app.icon!), width: 30, height: 30),
+                        onChanged: (value) {
+                          setState(() {
+                            if (value == true && !favorites.contains(app.packageName)) {
+                              favorites.add(app.packageName);
+                            } else if (value == false) {
+                              favorites.remove(app.packageName);
+                            }
+                          });
+                          refresh(() {});
+                          _saveFavorites();
+                        },
+                      );
+                    }).toList(),
+                  )),
+                ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Fine')),
+          ],
+        ),
       ),
     );
   }
-
-
 
   @override Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
@@ -839,7 +847,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 _RailButton(icon: Icons.home_rounded, label: 'Home', selected: page == 0, onTap: () => setState(() { page = 0; previewBackground = null; })),
                 _RailButton(icon: Icons.apps_rounded, label: 'App', onTap: () => setState(() { page = 0; previewBackground = null; })),
                 _RailButton(icon: Icons.search_rounded, label: 'Cerca', onTap: _showAppSearch),
-                _RailButton(icon: Icons.star_rounded, label: 'Preferiti', onTap: _showFavorites),
+                _RailButton(icon: Icons.add_rounded, label: 'Gestisci app', onTap: _showFavorites),
                 _RailButton(icon: Icons.tune_rounded, label: 'Impostazioni', selected: page == 1, onTap: () => setState(() { page = 1; previewBackground = null; })),
                 const Spacer(),
                 _RailButton(icon: Icons.account_circle_outlined, label: 'Profilo', onTap: _showProfiles),
@@ -896,7 +904,7 @@ class _AppTile extends StatelessWidget {
       transform: Matrix4.identity()..scale(active ? 1.035 : 1.0),
       decoration: BoxDecoration(
         color: const Color(0xFF202630),
-        borderRadius: BorderRadius.circular(large ? 22 : 18),
+        borderRadius: BorderRadius.circular(large ? 18 : 14),
         border: Border.all(
           color: active ? _gold.withValues(alpha: .92) : Colors.white.withValues(alpha: .16),
           width: active ? 1.7 : 1,
