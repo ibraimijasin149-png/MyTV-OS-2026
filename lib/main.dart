@@ -18,6 +18,157 @@ class MyTvOsApp extends StatelessWidget {
     title: 'MyTV OS',
     debugShowCheckedModeBanner: false,
     theme: ThemeData.dark(useMaterial3: true).copyWith(
+      scaffoldBackgroundColor: const Color(0xFFF5F5F2),
+      colorScheme: const ColorScheme.dark(primary: _gold, surface: Color(0xFF191D23)),
+    ),
+    home: const IntroGate(),
+  );
+}
+
+class IntroGate extends StatefulWidget {
+  const IntroGate({super.key});
+  @override State<IntroGate> createState() => _IntroGateState();
+}
+
+class _IntroGateState extends State<IntroGate> {
+  int stage = 0;
+  Timer? transition;
+
+  @override
+  void initState() {
+    super.initState();
+    transition = Timer(const Duration(milliseconds: 1300), () {
+      if (!mounted) return;
+      setState(() => stage = 1);
+      transition = Timer(const Duration(milliseconds: 1800), () {
+        if (mounted) setState(() => stage = 2);
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    transition?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (stage == 2) return const HomeScreen();
+    return Scaffold(
+      backgroundColor: const Color(0xFFF5F5F2),
+      body: Center(
+        child: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 650),
+          child: stage == 0
+              ? const Text('Hello', key: ValueKey('hello'),
+                  style: TextStyle(color: Color(0xFF33363B), fontSize: 42,
+                    fontWeight: FontWeight.w300, fontStyle: FontStyle.italic, letterSpacing: 5))
+              : Column(key: const ValueKey('brand'), mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text('MyTV', style: TextStyle(fontSize: 54,
+                      height: 1, fontWeight: FontWeight.w300, fontStyle: FontStyle.italic,
+                      letterSpacing: 3, color: Color(0xFF858990))),
+                    const SizedBox(height: 5),
+                    Row(mainAxisSize: MainAxisSize.min, children: [
+                      Container(width: 48, height: 2, color: _gold),
+                      const SizedBox(width: 10),
+                      const Text('OS', style: TextStyle(fontSize: 37,
+                        height: 1, fontWeight: FontWeight.w300, fontStyle: FontStyle.italic,
+                        letterSpacing: 8, color: Color(0xFF858990))),
+                      const SizedBox(width: 10),
+                      Container(width: 48, height: 2, color: _gold),
+                    ]),
+                  ]),
+        ),
+      ),
+    );
+  }
+}
+
+class TvApp {
+  final String name;
+  final String packageName;
+  final String? icon;
+  const TvApp(this.name, this.packageName, [this.icon]);
+}
+
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({super.key});
+  @override State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  List<TvApp> installedApps = [];
+  List<String> favorites = [];
+  int selected = 0;
+  int menu = -1;
+  int page = 0;
+  Color background = const Color(0xFFF5F5F2);
+  Color? previewBackground;
+  String clock = '';
+  Timer? clockTimer;
+  static const _favoritesKey = 'mytv_favorites_v1';
+  static const _backgroundKey = 'mytv_background_v1';
+  static const _profilesKey = 'mytv_profiles_v1';
+  List<Map<String, dynamic>> profiles = [];
+  String activeProfileId = 'main';
+  String get activeProfileName => profiles.firstWhere((p) => p['id'] == activeProfileId, orElse: () => {'name': 'Principale'})['name'] as String;
+
+  @override void initState() {
+    super.initState();
+    _updateClock();
+    clockTimer = Timer.periodic(const Duration(seconds: 15), (_) => _updateClock());
+    _loadPreferences();
+    _loadApps();
+  }
+  @override void dispose() { clockTimer?.cancel(); super.dispose(); }
+
+  void _updateClock() {
+    final now = TimeOfDay.now();
+    final value = '${now.hour.toString().padLeft(2,'0')}:${now.minute.toString().padLeft(2,'0')}';
+    if (mounted) setState(() => clock = value);
+  }
+
+  Future<void> _loadPreferences() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    final savedFavorites = prefs.getStringList(_favoritesKey);
+    final savedBackground = prefs.getInt(_backgroundKey);
+    final encodedProfiles = prefs.getString(_profilesKey);
+    if (encodedProfiles != null) {
+      try {
+        final decoded = jsonDecode(encodedProfiles) as List<dynamic>;
+        profiles = decoded.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+        for (final profile in profiles) {
+          if (profile['background'] == 0xFF101216) {
+            profile['background'] = const Color(0xFFF5F5F2).toARGB32();
+          }
+        }
+      } catch (_) {
+        profiles = [];
+      }
+    }
+import 'dart:async';
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:crypto/crypto.dart';
+
+void main() => runApp(const MyTvOsApp());
+
+const _gold = Color(0xFFD7B66D);
+const _glass = Color(0x22FFFFFF);
+const _nativeApps = MethodChannel('mytvos/apps');
+
+class MyTvOsApp extends StatelessWidget {
+  const MyTvOsApp({super.key});
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'MyTV OS',
+    debugShowCheckedModeBanner: false,
+    theme: ThemeData.dark(useMaterial3: true).copyWith(
       scaffoldBackgroundColor: const Color(0xFF101216),
       colorScheme: const ColorScheme.dark(primary: _gold, surface: Color(0xFF191D23)),
     ),
@@ -99,14 +250,7 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  static const _fallback = <TvApp>[
-    TvApp('YouTube','com.google.android.youtube'),
-    TvApp('Netflix','com.netflix.mediaclient'),
-    TvApp('Prime Video','com.amazon.avod.thirdpartyclient'),
-    TvApp('Disney+','com.disney.disneyplus'),
-    TvApp('Spotify','com.spotify.music'),
-  ];
-  List<TvApp> installedApps = _fallback;
+  List<TvApp> installedApps = [];
   List<String> favorites = [];
   int selected = 0;
   int menu = -1;
@@ -159,6 +303,13 @@ class _HomeScreenState extends State<HomeScreen> {
     if (profiles.isEmpty) {
       profiles = [{'id': 'main', 'name': 'Principale', 'avatar': '👤',
         'favorites': savedFavorites ?? <String>[], 'background': savedBackground == 0xFF101216 ? const Color(0xFFF5F5F2).toARGB32() : (savedBackground ?? background.toARGB32())}];
+    }
+    final launcherWasReset = prefs.getBool('mytv_launcher_empty_v2') ?? false;
+    if (!launcherWasReset) {
+      for (final profile in profiles) {
+        profile['favorites'] = <String>[];
+      }
+      await prefs.setBool('mytv_launcher_empty_v2', true);
     }
     activeProfileId = prefs.getString('mytv_active_profile_v1') ?? (profiles.first['id'] as String);
     final active = profiles.firstWhere((p) => p['id'] == activeProfileId, orElse: () => profiles.first);
@@ -485,8 +636,12 @@ class _HomeScreenState extends State<HomeScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         backgroundColor: const Color(0xFF202630),
-        title: const Text('Aggiungi applicazioni'),
-        content: SizedBox(width: 420, child: ListView(
+        title: const Text('Le tue applicazioni'),
+        content: SizedBox(width: 420, child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Text('Seleziona le app da mostrare su MyTV OS. Togli la spunta per rimuoverle solo da qui.',
+            style: TextStyle(color: Colors.white70, fontSize: 12)),
+          const SizedBox(height: 10),
+          Flexible(child: ListView(
           shrinkWrap: true,
           children: installedApps.map((app) {
             final chosen = favorites.contains(app.packageName);
@@ -509,7 +664,8 @@ class _HomeScreenState extends State<HomeScreen> {
               },
             );
           }).toList(),
-        )),
+          )),
+        ]),
         actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Fine'))],
       ),
     );
