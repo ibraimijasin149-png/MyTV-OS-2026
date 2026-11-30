@@ -609,30 +609,108 @@ class _HomeScreenState extends State<HomeScreen> {
             onTap: () => setState(() => menu = -1),
             child: Container(color: Colors.black.withValues(alpha: .42)),
           )),
-          AnimatedPositioned(duration: const Duration(milliseconds: 220), curve: Curves.easeOutCubic,
-            left: menu >= 0 ? 0 : -250, top: 0, bottom: 0, width: 250,
+          AnimatedPositioned(
+            duration: const Duration(milliseconds: 240),
+            curve: Curves.easeOutCubic,
+            left: menu >= 0 ? 0 : -276,
+            top: 0, bottom: 0, width: 276,
             child: Container(
-              decoration: BoxDecoration(color: const Color(0xEE1B2027), border: Border(right: BorderSide(color: Colors.white.withValues(alpha: .12)))),
-              padding: const EdgeInsets.fromLTRB(22, 32, 16, 20),
+              decoration: BoxDecoration(
+                color: const Color(0xF01A1F27),
+                border: Border(right: BorderSide(color: _gold.withValues(alpha: .22))),
+                boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 28, offset: Offset(8, 0))],
+              ),
+              padding: const EdgeInsets.fromLTRB(20, 30, 16, 22),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const CircleAvatar(radius: 25, backgroundColor: Color(0xFF414A56), child: Icon(Icons.person_outline)),
-                const SizedBox(height: 12), const Text('Profilo principale', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
-                const SizedBox(height: 28),
-                for (final item in const [(Icons.home_outlined,'Home'),(Icons.apps_rounded,'Applicazioni'),(Icons.search_rounded,'Cerca'),(Icons.star_outline_rounded,'Preferiti'),(Icons.settings_outlined,'Impostazioni')])
-                  Padding(padding: const EdgeInsets.only(bottom: 9), child: Container(
-                    decoration: BoxDecoration(color: menu == const ['Home','Applicazioni','Cerca','Preferiti','Impostazioni'].indexOf(item.$2) ? Colors.white.withValues(alpha: .12) : Colors.transparent, borderRadius: BorderRadius.circular(14)),
-                    child: ListTile(dense: true, leading: Icon(item.$1, color: Colors.white70), title: Text(item.$2, style: const TextStyle(fontSize: 14)),
-                      onTap: () {
-                        setState(() {
-                          menu = -1;
-                          if (item.$2 == 'Impostazioni') page = 1;
-                          if (item.$2 == 'Home') page = 0;
-                          if (item.$2 == 'Applicazioni') page = 0;
-                        });
-                        if (item.$2 == 'Cerca') _showAppSearch();
-                        if (item.$2 == 'Preferiti') _showFavorites();
-                      }),
-                  )),
+                InkWell(
+                  borderRadius: BorderRadius.circular(18),
+                  onTap: _showProfiles,
+                  child: Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: .055),
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: Colors.white.withValues(alpha: .09)),
+                    ),
+                    child: Row(children: [
+                      CircleAvatar(
+                        radius: 23,
+                        backgroundColor: const Color(0xFF414A56),
+                        child: Text(
+                          profiles.firstWhere((p) => p['id'] == activeProfileId, orElse: () => {'avatar': '👤'})['avatar'] as String,
+                          style: const TextStyle(fontSize: 21),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(activeProfileName, maxLines: 1, overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                        const SizedBox(height: 3),
+                        const Text('Profilo attivo  ·  Cambia', style: TextStyle(fontSize: 10, color: Colors.white54)),
+                      ])),
+                      const Icon(Icons.expand_more, color: Colors.white54, size: 18),
+                    ]),
+                  ),
+                ),
+                const SizedBox(height: 34),
+                const Padding(
+                  padding: EdgeInsets.only(left: 12, bottom: 12),
+                  child: Text('MENU', style: TextStyle(fontSize: 10, letterSpacing: 2, color: Colors.white38, fontWeight: FontWeight.w600)),
+                ),
+                for (final item in const [
+                  (Icons.home_rounded, 'Home'),
+                  (Icons.apps_rounded, 'Applicazioni'),
+                  (Icons.search_rounded, 'Cerca'),
+                  (Icons.star_rounded, 'Preferiti'),
+                  (Icons.tune_rounded, 'Impostazioni'),
+                ])
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 7),
+                    child: Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(14),
+                        onTap: () {
+                          setState(() {
+                            menu = -1;
+                            if (item.$2 == 'Impostazioni') { page = 1; previewBackground = null; }
+                            if (item.$2 == 'Home' || item.$2 == 'Applicazioni') page = 0;
+                          });
+                          if (item.$2 == 'Cerca') _showAppSearch();
+                          if (item.$2 == 'Preferiti') _showFavorites();
+                        },
+                        child: Container(
+                          height: 48,
+                          padding: const EdgeInsets.symmetric(horizontal: 13),
+                          decoration: BoxDecoration(
+                            color: (item.$2 == 'Impostazioni' && page == 1) ||
+                                (item.$2 != 'Impostazioni' && item.$2 != 'Cerca' && item.$2 != 'Preferiti' && page == 0 && item.$2 == 'Home')
+                              ? _gold.withValues(alpha: .13) : Colors.white.withValues(alpha: .025),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: (item.$2 == 'Impostazioni' && page == 1) ? _gold.withValues(alpha: .35) : Colors.white.withValues(alpha: .055)),
+                          ),
+                          child: Row(children: [
+                            Icon(item.$1, size: 20,
+                              color: (item.$2 == 'Impostazioni' && page == 1) ? _gold : Colors.white70),
+                            const SizedBox(width: 14),
+                            Text(item.$2, style: TextStyle(fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                              color: (item.$2 == 'Impostazioni' && page == 1) ? _gold : Colors.white.withValues(alpha: .9))),
+                            const Spacer(),
+                            if (item.$2 == 'Impostazioni' && page == 1)
+                              const Icon(Icons.circle, size: 6, color: _gold),
+                          ]),
+                        ),
+                      ),
+                    ),
+                  ),
+                const Spacer(),
+                Container(height: 1, color: Colors.white.withValues(alpha: .08)),
+                const SizedBox(height: 14),
+                const Padding(
+                  padding: EdgeInsets.only(left: 12),
+                  child: Text('MyTV OS 2026', style: TextStyle(fontSize: 11, color: Colors.white38, letterSpacing: .7)),
+                ),
               ]),
             )),
           if (page == 1) Positioned.fill(child: Container(
