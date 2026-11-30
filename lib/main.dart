@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -25,7 +26,8 @@ class MyTvOsApp extends StatelessWidget {
 class TvApp {
   final String name;
   final String packageName;
-  const TvApp(this.name, this.packageName);
+  final String? icon;
+  const TvApp(this.name, this.packageName, [this.icon]);
 }
 
 class HomeScreen extends StatefulWidget {
@@ -70,7 +72,7 @@ class _HomeScreenState extends State<HomeScreen> {
     try {
       final raw = await _nativeApps.invokeMethod<List<dynamic>>('getApps');
       if (raw == null || !mounted) return;
-      final found = raw.map((e) => TvApp(e['name'] as String, e['packageName'] as String)).toList();
+      final found = raw.map((e) => TvApp(e['name'] as String, e['packageName'] as String, e['icon'] as String?)).toList();
       setState(() {
         installedApps = found;
         favorites = _fallback.map((a) => a.packageName).where((p) => found.any((a) => a.packageName == p)).take(5).toList();
@@ -221,7 +223,10 @@ class _AppTile extends StatelessWidget {
         boxShadow: active ? [BoxShadow(color: _gold.withValues(alpha: .13), blurRadius: 22, spreadRadius: 1)] : const [],
       ),
       child: Stack(alignment: Alignment.center, children: [
-        Icon(_iconFor(app.name), size: large ? 42 : 34, color: _colorFor(app.name)),
+        if (app.icon != null && app.icon!.isNotEmpty)
+          ClipRRect(borderRadius: BorderRadius.circular(large ? 15 : 12), child: Image.memory(base64Decode(app.icon!), width: large ? 76 : 58, height: large ? 76 : 58, fit: BoxFit.contain, errorBuilder: (_, __, ___) => Icon(_iconFor(app.name), size: large ? 42 : 34, color: _colorFor(app.name))))
+        else
+          Icon(_iconFor(app.name), size: large ? 42 : 34, color: _colorFor(app.name)),
         if (active) Positioned(left: 7,right: 7,bottom: 7,child: Text(app.name, maxLines: 1, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: Colors.white70))),
       ]),
     ),
