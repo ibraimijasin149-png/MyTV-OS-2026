@@ -837,13 +837,35 @@ class _AppTile extends StatelessWidget {
         border: Border.all(color: active ? _gold.withValues(alpha: .85) : Colors.white.withValues(alpha: .10), width: active ? 1.4 : 1),
         boxShadow: active ? [BoxShadow(color: _gold.withValues(alpha: .13), blurRadius: 22, spreadRadius: 1)] : const [],
       ),
-      child: Stack(alignment: Alignment.center, children: [
-        if (app.icon != null && app.icon!.isNotEmpty)
-          ClipRRect(borderRadius: BorderRadius.circular(large ? 15 : 12), child: Image.memory(base64Decode(app.icon!), width: large ? 76 : 58, height: large ? 76 : 58, fit: BoxFit.contain, errorBuilder: (_, __, ___) => Icon(_iconFor(app.name), size: large ? 42 : 34, color: _colorFor(app.name))))
-        else
-          Icon(_iconFor(app.name), size: large ? 42 : 34, color: _colorFor(app.name)),
-        if (active) Positioned(left: 7,right: 7,bottom: 7,child: Text(app.name, maxLines: 1, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: Colors.white70))),
-      ]),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (active) Padding(
+            padding: const EdgeInsets.fromLTRB(8, 0, 8, 7),
+            child: Text(
+              app.name,
+              maxLines: 1,
+              textAlign: TextAlign.center,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.white),
+            ),
+          ),
+          if (app.icon != null && app.icon!.isNotEmpty)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(large ? 15 : 12),
+              child: Image.memory(
+                base64Decode(app.icon!),
+                width: active ? (large ? 62 : 46) : (large ? 76 : 58),
+                height: active ? (large ? 62 : 46) : (large ? 76 : 58),
+                fit: BoxFit.contain,
+                errorBuilder: (_, __, ___) => Icon(_iconFor(app.name), size: active ? 34 : (large ? 42 : 34), color: _colorFor(app.name)),
+              ),
+            )
+          else
+            Icon(_iconFor(app.name), size: active ? 34 : (large ? 42 : 34), color: _colorFor(app.name)),
+        ],
+      ),
     ),
   );
 }
