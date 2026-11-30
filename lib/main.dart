@@ -193,14 +193,32 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(height: 36),
               const Text('I tuoi preferiti', style: TextStyle(fontSize: 15, color: Colors.white60, letterSpacing: .5)),
               const SizedBox(height: 15),
-              SizedBox(height: size.height * .19, child: Row(children: [
-                for (final app in favoriteApps) Expanded(child: Padding(
-                  padding: const EdgeInsets.only(right: 12),
-                  child: _AppTile(app: app, active: installedApps.indexOf(app) == selected, large: true,
-                    onTap: () { setState(() => selected = installedApps.indexOf(app)); _launch(app); }),
-                )),
-                if (favoriteApps.isEmpty) const Text('Le app preferite appariranno qui', style: TextStyle(color: Colors.white38)),
-              ])),
+              SizedBox(height: size.height * .19, child: favoriteApps.isEmpty
+                ? const Align(alignment: Alignment.centerLeft, child: Text('Le app preferite appariranno qui', style: TextStyle(color: Colors.white38)))
+                : ReorderableListView.builder(
+                    scrollDirection: Axis.horizontal,
+                    buildDefaultDragHandles: true,
+                    itemCount: favoriteApps.length,
+                    onReorder: (oldIndex, newIndex) {
+                      setState(() {
+                        if (newIndex > oldIndex) newIndex--;
+                        final item = favorites.removeAt(oldIndex);
+                        favorites.insert(newIndex, item);
+                      });
+                    },
+                    itemBuilder: (context, index) {
+                      final app = favoriteApps[index];
+                      return SizedBox(
+                        key: ValueKey(app.packageName),
+                        width: size.width * .165,
+                        child: Padding(
+                          padding: const EdgeInsets.only(right: 12),
+                          child: _AppTile(app: app, active: installedApps.indexOf(app) == selected, large: true,
+                            onTap: () { setState(() => selected = installedApps.indexOf(app)); _launch(app); }),
+                        ),
+                      );
+                    },
+                  )),
               const SizedBox(height: 31),
               const Text('Applicazioni', style: TextStyle(fontSize: 15, color: Colors.white60, letterSpacing: .5)),
               const SizedBox(height: 17),
