@@ -829,6 +829,7 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Container(
               decoration: BoxDecoration(
                 color: const Color(0xD91A1F27),
+                border: Border(right: BorderSide(color: _gold.withValues(alpha: .20), width: 1)),
                 boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 18, offset: Offset(5, 0))],
               ),
               child: SafeArea(child: Column(children: [
@@ -896,6 +897,10 @@ class _AppTile extends StatelessWidget {
       decoration: BoxDecoration(
         color: const Color(0xFF202630),
         borderRadius: BorderRadius.circular(large ? 22 : 18),
+        border: Border.all(
+          color: active ? _gold.withValues(alpha: .92) : Colors.white.withValues(alpha: .16),
+          width: active ? 1.7 : 1,
+        ),
         boxShadow: active ? [BoxShadow(color: _gold.withValues(alpha: .16), blurRadius: 24, spreadRadius: 1)] : const [],
       ),
       clipBehavior: Clip.antiAlias,
