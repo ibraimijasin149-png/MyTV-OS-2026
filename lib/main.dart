@@ -172,6 +172,87 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   List<TvApp> get favoriteApps => favorites.map((p) => installedApps.where((a) => a.packageName == p).firstOrNull).whereType<TvApp>().toList();
+  Future<void> _showAppSearch() async {
+    final controller = TextEditingController();
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, refresh) {
+          final query = controller.text.trim().toLowerCase();
+          final matches = installedApps.where((app) => app.name.toLowerCase().contains(query)).take(8).toList();
+          return AlertDialog(
+            backgroundColor: const Color(0xFF202630),
+            title: const Text('Cerca applicazioni'),
+            content: SizedBox(width: 440, child: Column(mainAxisSize: MainAxisSize.min, children: [
+              TextField(
+                controller: controller,
+                autofocus: true,
+                onChanged: (_) => refresh(() {}),
+                decoration: const InputDecoration(
+                  hintText: 'Scrivi il nome di un’app',
+                  prefixIcon: Icon(Icons.search),
+                ),
+              ),
+              const SizedBox(height: 12),
+              if (matches.isEmpty) const Padding(
+                padding: EdgeInsets.all(16),
+                child: Text('Nessuna applicazione trovata', style: TextStyle(color: Colors.white54)),
+              ),
+              for (final app in matches)
+                ListTile(
+                  dense: true,
+                  leading: app.icon == null ? const Icon(Icons.apps) :
+                    Image.memory(base64Decode(app.icon!), width: 32, height: 32),
+                  title: Text(app.name),
+                  onTap: () {
+                    Navigator.pop(dialogContext);
+                    _launch(app);
+                  },
+                ),
+            ])),
+            actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Chiudi'))],
+          );
+        },
+      ),
+    );
+    controller.dispose();
+  }
+
+  Future<void> _showFavorites() async {
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: const Color(0xFF202630),
+        title: const Text('Gestisci preferiti'),
+        content: SizedBox(width: 420, child: ListView(
+          shrinkWrap: true,
+          children: installedApps.map((app) {
+            final chosen = favorites.contains(app.packageName);
+            return CheckboxListTile(
+              value: chosen,
+              title: Text(app.name),
+              secondary: app.icon == null ? const Icon(Icons.apps) :
+                Image.memory(base64Decode(app.icon!), width: 30, height: 30),
+              onChanged: (value) {
+                setState(() {
+                  if (value == true && favorites.length < 5) {
+                    favorites.add(app.packageName);
+                  } else if (value == false) {
+                    favorites.remove(app.packageName);
+                  }
+                });
+                Navigator.pop(dialogContext);
+                _showFavorites();
+              },
+            );
+          }).toList(),
+        )),
+        actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Fine'))],
+      ),
+    );
+  }
+
+
 
   @override Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
@@ -250,7 +331,16 @@ class _HomeScreenState extends State<HomeScreen> {
                   Padding(padding: const EdgeInsets.only(bottom: 9), child: Container(
                     decoration: BoxDecoration(color: menu == const ['Home','Applicazioni','Cerca','Preferiti','Impostazioni'].indexOf(item.$2) ? Colors.white.withValues(alpha: .12) : Colors.transparent, borderRadius: BorderRadius.circular(14)),
                     child: ListTile(dense: true, leading: Icon(item.$1, color: Colors.white70), title: Text(item.$2, style: const TextStyle(fontSize: 14)),
-                      onTap: () => setState(() { menu = -1; if (item.$2 == 'Impostazioni') page = 1; })),
+                      onTap: () {
+                        setState(() {
+                          menu = -1;
+                          if (item.$2 == 'Impostazioni') page = 1;
+                          if (item.$2 == 'Home') page = 0;
+                          if (item.$2 == 'Applicazioni') page = 0;
+                        });
+                        if (item.$2 == 'Cerca') _showAppSearch();
+                        if (item.$2 == 'Preferiti') _showFavorites();
+                      }),
                   )),
               ]),
             )),
