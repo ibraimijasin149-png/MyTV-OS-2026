@@ -153,22 +153,35 @@ class _HomeScreenState extends State<HomeScreen> {
   void _key(KeyEvent event) {
     if (event is! KeyDownEvent) return;
     final k = event.logicalKey;
+    var action = -1;
     setState(() {
       if (k == LogicalKeyboardKey.arrowLeft) {
         if (menu >= 0) menu = -1; else menu = 0;
       } else if (k == LogicalKeyboardKey.arrowRight) {
-        if (menu >= 0) menu = -1; else if (installedApps.isNotEmpty) selected = (selected + 1) % installedApps.length;
+        if (menu >= 0) menu = -1;
+        else if (installedApps.isNotEmpty) selected = (selected + 1) % installedApps.length;
       } else if (k == LogicalKeyboardKey.arrowDown) {
-        if (menu >= 0) menu = (menu + 1) % 5; else if (installedApps.isNotEmpty) selected = (selected + 5) % installedApps.length;
+        if (menu >= 0) menu = (menu + 1) % 5;
+        else if (installedApps.isNotEmpty) selected = (selected + 5) % installedApps.length;
       } else if (k == LogicalKeyboardKey.arrowUp) {
-        if (menu >= 0) menu = (menu + 4) % 5; else if (installedApps.isNotEmpty) selected = (selected - 5 + installedApps.length) % installedApps.length;
+        if (menu >= 0) menu = (menu + 4) % 5;
+        else if (installedApps.isNotEmpty) selected = (selected - 5 + installedApps.length) % installedApps.length;
       } else if (k == LogicalKeyboardKey.escape || k == LogicalKeyboardKey.goBack) {
         if (page == 1) page = 0; else menu = -1;
       } else if (k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.select) {
-        if (menu >= 0) { if (menu == 4) page = 1; menu = -1; }
-        else if (installedApps.isNotEmpty) _launch(installedApps[selected]);
+        if (menu >= 0) {
+          action = menu;
+          if (menu == 0 || menu == 1) page = 0;
+          if (menu == 4) page = 1;
+          menu = -1;
+        } else if (installedApps.isNotEmpty) {
+          action = 5;
+        }
       }
     });
+    if (action == 2) _showAppSearch();
+    if (action == 3) _showFavorites();
+    if (action == 5 && installedApps.isNotEmpty) _launch(installedApps[selected]);
   }
 
   List<TvApp> get favoriteApps => favorites.map((p) => installedApps.where((a) => a.packageName == p).firstOrNull).whereType<TvApp>().toList();
