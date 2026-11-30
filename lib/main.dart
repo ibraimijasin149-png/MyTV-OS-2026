@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -5,6 +6,7 @@ void main() => runApp(const MyTvOsApp());
 
 const _gold = Color(0xFFD7B66D);
 const _glass = Color(0x22FFFFFF);
+const _nativeApps = MethodChannel('mytvos/apps');
 
 class MyTvOsApp extends StatelessWidget {
   const MyTvOsApp({super.key});
@@ -22,20 +24,9 @@ class MyTvOsApp extends StatelessWidget {
 
 class TvApp {
   final String name;
-  final IconData icon;
-  final Color color;
-  const TvApp(this.name, this.icon, this.color);
+  final String packageName;
+  const TvApp(this.name, this.packageName);
 }
-
-const apps = <TvApp>[
-  TvApp('YouTube', Icons.smart_display_rounded, Color(0xFFFF3333)),
-  TvApp('Netflix', Icons.movie_creation_outlined, Color(0xFFE50914)),
-  TvApp('Prime Video', Icons.play_circle_outline, Color(0xFF36A9E8)),
-  TvApp('Disney+', Icons.auto_awesome, Color(0xFF6D8BFF)),
-  TvApp('Spotify', Icons.music_note_rounded, Color(0xFF1DB954)),
-  TvApp('Internet', Icons.language_rounded, Color(0xFF58B9C7)),
-  TvApp('Impostazioni', Icons.settings_rounded, Color(0xFF9CA8B8)),
-];
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -43,40 +34,86 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  static const _fallback = <TvApp>[
+    TvApp('YouTube','com.google.android.youtube'),
+    TvApp('Netflix','com.netflix.mediaclient'),
+    TvApp('Prime Video','com.amazon.avod.thirdpartyclient'),
+    TvApp('Disney+','com.disney.disneyplus'),
+    TvApp('Spotify','com.spotify.music'),
+  ];
+  List<TvApp> installedApps = _fallback;
+  List<String> favorites = [];
   int selected = 0;
   int menu = -1;
   int page = 0;
   Color background = const Color(0xFF101216);
-  final favorites = <int>[0,1,2,3,4];
+  String clock = '';
+  Timer? clockTimer;
   final focus = FocusNode();
 
-  @override void initState() { super.initState(); WidgetsBinding.instance.addPostFrameCallback((_) => focus.requestFocus()); }
-  @override void dispose() { focus.dispose(); super.dispose(); }
+  @override void initState() {
+    super.initState();
+    _updateClock();
+    clockTimer = Timer.periodic(const Duration(seconds: 15), (_) => _updateClock());
+    _loadApps();
+    WidgetsBinding.instance.addPostFrameCallback((_) => focus.requestFocus());
+  }
+  @override void dispose() { clockTimer?.cancel(); focus.dispose(); super.dispose(); }
 
-  void key(KeyEvent event) {
+  void _updateClock() {
+    final now = TimeOfDay.now();
+    final value = '${now.hour.toString().padLeft(2,'0')}:${now.minute.toString().padLeft(2,'0')}';
+    if (mounted) setState(() => clock = value);
+  }
+
+  Future<void> _loadApps() async {
+    try {
+      final raw = await _nativeApps.invokeMethod<List<dynamic>>('getApps');
+      if (raw == null || !mounted) return;
+      final found = raw.map((e) => TvApp(e['name'] as String, e['packageName'] as String)).toList();
+      setState(() {
+        installedApps = found;
+        favorites = _fallback.map((a) => a.packageName).where((p) => found.any((a) => a.packageName == p)).take(5).toList();
+        if (favorites.isEmpty) favorites = found.take(5).map((a) => a.packageName).toList();
+        if (selected >= found.length) selected = 0;
+      });
+    } on PlatformException {
+      // Preview mode: keep the sample app tiles when native discovery is unavailable.
+    }
+  }
+
+  Future<void> _launch(TvApp app) async {
+    try { await _nativeApps.invokeMethod('launchApp', {'packageName': app.packageName}); }
+    on PlatformException { }
+  }
+
+  void _key(KeyEvent event) {
     if (event is! KeyDownEvent) return;
     final k = event.logicalKey;
     setState(() {
       if (k == LogicalKeyboardKey.arrowLeft) {
-        if (menu >= 0) { menu = -1; } else { menu = 0; }
+        if (menu >= 0) menu = -1; else menu = 0;
       } else if (k == LogicalKeyboardKey.arrowRight) {
-        if (menu >= 0) menu = -1; else selected = (selected + 1) % apps.length;
+        if (menu >= 0) menu = -1; else if (installedApps.isNotEmpty) selected = (selected + 1) % installedApps.length;
       } else if (k == LogicalKeyboardKey.arrowDown) {
-        if (menu >= 0) menu = (menu + 1) % 5; else selected = (selected + 5) % apps.length;
+        if (menu >= 0) menu = (menu + 1) % 5; else if (installedApps.isNotEmpty) selected = (selected + 5) % installedApps.length;
       } else if (k == LogicalKeyboardKey.arrowUp) {
-        if (menu >= 0) menu = (menu + 4) % 5; else selected = (selected - 5 + apps.length) % apps.length;
+        if (menu >= 0) menu = (menu + 4) % 5; else if (installedApps.isNotEmpty) selected = (selected - 5 + installedApps.length) % installedApps.length;
       } else if (k == LogicalKeyboardKey.escape || k == LogicalKeyboardKey.goBack) {
-        menu = -1;
+        if (page == 1) page = 0; else menu = -1;
       } else if (k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.select) {
-        if (menu >= 0 && menu == 4) page = 1;
+        if (menu >= 0) { if (menu == 4) page = 1; menu = -1; }
+        else if (installedApps.isNotEmpty) _launch(installedApps[selected]);
       }
     });
   }
 
+  List<TvApp> get favoriteApps => favorites.map((p) => installedApps.where((a) => a.packageName == p).firstOrNull).whereType<TvApp>().toList();
+
   @override Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
     return KeyboardListener(
-      focusNode: focus, onKeyEvent: key,
+      focusNode: focus, onKeyEvent: _key,
       child: Scaffold(
         backgroundColor: background,
         body: SafeArea(child: Stack(children: [
@@ -85,29 +122,34 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
                 const Text('MyTV', style: TextStyle(fontSize: 25, fontWeight: FontWeight.w300, letterSpacing: 2.4)),
-                const SizedBox(width: 7),
-                Container(width: 25, height: 2, color: _gold),
-                const Spacer(),
-                Text(TimeOfDay.now().format(context), style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w300, letterSpacing: 1.4)),
+                const SizedBox(width: 7), Container(width: 25, height: 2, color: _gold),
+                const Spacer(), Text(clock, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w300, letterSpacing: 1.4)),
                 const SizedBox(width: 18),
                 const CircleAvatar(radius: 17, backgroundColor: Color(0xFF343A43), child: Icon(Icons.person_outline, size: 19)),
               ]),
               const SizedBox(height: 36),
               const Text('I tuoi preferiti', style: TextStyle(fontSize: 15, color: Colors.white60, letterSpacing: .5)),
               const SizedBox(height: 15),
-              SizedBox(height: size.height * .19, child: Row(children: favorites.asMap().entries.map((entry) {
-                final i = entry.value; final app = apps[i];
-                return Expanded(child: Padding(padding: const EdgeInsets.only(right: 12), child: _AppTile(app: app, active: selected == i, large: true, onTap: () => setState(() => selected = i))));
-              }).toList())),
+              SizedBox(height: size.height * .19, child: Row(children: [
+                for (final app in favoriteApps) Expanded(child: Padding(
+                  padding: const EdgeInsets.only(right: 12),
+                  child: _AppTile(app: app, active: installedApps.indexOf(app) == selected, large: true,
+                    onTap: () { setState(() => selected = installedApps.indexOf(app)); _launch(app); }),
+                )),
+                if (favoriteApps.isEmpty) const Text('Le app preferite appariranno qui', style: TextStyle(color: Colors.white38)),
+              ])),
               const SizedBox(height: 31),
               const Text('Applicazioni', style: TextStyle(fontSize: 15, color: Colors.white60, letterSpacing: .5)),
               const SizedBox(height: 17),
-              Expanded(child: GridView.builder(
-                physics: const BouncingScrollPhysics(),
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 5, childAspectRatio: 1.5, crossAxisSpacing: 18, mainAxisSpacing: 18),
-                itemCount: apps.length,
-                itemBuilder: (context, i) => _AppTile(app: apps[i], active: selected == i, onTap: () => setState(() => selected = i)),
-              )),
+              Expanded(child: installedApps.isEmpty
+                ? const Center(child: Text('Nessuna applicazione trovata', style: TextStyle(color: Colors.white54)))
+                : GridView.builder(
+                  physics: const BouncingScrollPhysics(),
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 5, childAspectRatio: 1.5, crossAxisSpacing: 18, mainAxisSpacing: 18),
+                  itemCount: installedApps.length,
+                  itemBuilder: (context, i) => _AppTile(app: installedApps[i], active: selected == i,
+                    onTap: () { setState(() => selected = i); _launch(installedApps[i]); }),
+                )),
             ]),
           )),
           if (menu >= 0) Positioned.fill(child: GestureDetector(
@@ -121,12 +163,13 @@ class _HomeScreenState extends State<HomeScreen> {
               padding: const EdgeInsets.fromLTRB(22, 32, 16, 20),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 const CircleAvatar(radius: 25, backgroundColor: Color(0xFF414A56), child: Icon(Icons.person_outline)),
-                const SizedBox(height: 12), const Text('Profilo', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 12), const Text('Profilo principale', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 28),
                 for (final item in const [(Icons.home_outlined,'Home'),(Icons.apps_rounded,'Applicazioni'),(Icons.search_rounded,'Cerca'),(Icons.star_outline_rounded,'Preferiti'),(Icons.settings_outlined,'Impostazioni')])
                   Padding(padding: const EdgeInsets.only(bottom: 9), child: Container(
                     decoration: BoxDecoration(color: menu == const ['Home','Applicazioni','Cerca','Preferiti','Impostazioni'].indexOf(item.$2) ? Colors.white.withValues(alpha: .12) : Colors.transparent, borderRadius: BorderRadius.circular(14)),
-                    child: ListTile(dense: true, leading: Icon(item.$1, color: Colors.white70), title: Text(item.$2, style: const TextStyle(fontSize: 14)), onTap: () => setState(() { menu = -1; if (item.$2 == 'Impostazioni') page = 1; })),
+                    child: ListTile(dense: true, leading: Icon(item.$1, color: Colors.white70), title: Text(item.$2, style: const TextStyle(fontSize: 14)),
+                      onTap: () => setState(() { menu = -1; if (item.$2 == 'Impostazioni') page = 1; })),
                   )),
               ]),
             )),
@@ -138,7 +181,7 @@ class _HomeScreenState extends State<HomeScreen> {
               for (final c in const [Color(0xFF101216),Color(0xFF123B42),Color(0xFF33254B),Color(0xFF45484D),Color(0xFF7A6546),Color(0xFFE8E7E2)])
                 GestureDetector(onTap: () => setState(() { background = c; page = 0; }), child: Container(width: 54,height: 54, decoration: BoxDecoration(color: c,borderRadius: BorderRadius.circular(15),border: Border.all(color: Colors.white38)))),
             ]),
-            const SizedBox(height: 25), const Text('MyTV OS 2026  •  Anteprima iniziale', style: TextStyle(color: Colors.white54)),
+            const SizedBox(height: 25), const Text('Le applicazioni vengono lette dal dispositivo Android.', style: TextStyle(color: Colors.white54)),
           ]))),
         ])),
       ),
@@ -149,6 +192,24 @@ class _HomeScreenState extends State<HomeScreen> {
 class _AppTile extends StatelessWidget {
   final TvApp app; final bool active; final bool large; final VoidCallback onTap;
   const _AppTile({required this.app, required this.active, required this.onTap, this.large = false});
+  Color _colorFor(String name) {
+    final n = name.toLowerCase();
+    if (n.contains('youtube')) return const Color(0xFFFF3333);
+    if (n.contains('netflix')) return const Color(0xFFE50914);
+    if (n.contains('prime')) return const Color(0xFF36A9E8);
+    if (n.contains('disney')) return const Color(0xFF6D8BFF);
+    if (n.contains('spotify')) return const Color(0xFF1DB954);
+    return const Color(0xFFD7DCE4);
+  }
+  IconData _iconFor(String name) {
+    final n = name.toLowerCase();
+    if (n.contains('youtube') || n.contains('video')) return Icons.play_circle_outline;
+    if (n.contains('netflix') || n.contains('movie')) return Icons.movie_outlined;
+    if (n.contains('music') || n.contains('spotify')) return Icons.music_note_rounded;
+    if (n.contains('settings')) return Icons.settings_rounded;
+    if (n.contains('browser') || n.contains('internet') || n.contains('chrome')) return Icons.language_rounded;
+    return Icons.apps_rounded;
+  }
   @override Widget build(BuildContext context) => GestureDetector(
     onTap: onTap,
     child: AnimatedContainer(duration: const Duration(milliseconds: 180), curve: Curves.easeOut,
@@ -160,7 +221,7 @@ class _AppTile extends StatelessWidget {
         boxShadow: active ? [BoxShadow(color: _gold.withValues(alpha: .13), blurRadius: 22, spreadRadius: 1)] : const [],
       ),
       child: Stack(alignment: Alignment.center, children: [
-        Icon(app.icon, size: large ? 42 : 34, color: app.color),
+        Icon(_iconFor(app.name), size: large ? 42 : 34, color: _colorFor(app.name)),
         if (active) Positioned(left: 7,right: 7,bottom: 7,child: Text(app.name, maxLines: 1, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: Colors.white70))),
       ]),
     ),
