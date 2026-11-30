@@ -19,8 +19,69 @@ class MyTvOsApp extends StatelessWidget {
       scaffoldBackgroundColor: const Color(0xFF101216),
       colorScheme: const ColorScheme.dark(primary: _gold, surface: Color(0xFF191D23)),
     ),
-    home: const HomeScreen(),
+    home: const IntroGate(),
   );
+}
+
+class IntroGate extends StatefulWidget {
+  const IntroGate({super.key});
+  @override State<IntroGate> createState() => _IntroGateState();
+}
+
+class _IntroGateState extends State<IntroGate> {
+  int stage = 0;
+  Timer? transition;
+
+  @override
+  void initState() {
+    super.initState();
+    transition = Timer(const Duration(milliseconds: 1300), () {
+      if (!mounted) return;
+      setState(() => stage = 1);
+      transition = Timer(const Duration(milliseconds: 1800), () {
+        if (mounted) setState(() => stage = 2);
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    transition?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (stage == 2) return const HomeScreen();
+    return Scaffold(
+      backgroundColor: stage == 0 ? const Color(0xFF101216) : const Color(0xFFF7F7F5),
+      body: Center(
+        child: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 650),
+          child: stage == 0
+              ? const Text('Hello', key: ValueKey('hello'),
+                  style: TextStyle(color: Colors.white, fontSize: 42,
+                    fontWeight: FontWeight.w300, letterSpacing: 5))
+              : Column(key: const ValueKey('brand'), mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text('MyTV', style: TextStyle(fontSize: 54,
+                      height: 1, fontWeight: FontWeight.w300,
+                      letterSpacing: 3, color: Color(0xFF9A9DA2))),
+                    const SizedBox(height: 5),
+                    Row(mainAxisSize: MainAxisSize.min, children: [
+                      Container(width: 48, height: 2, color: _gold),
+                      const SizedBox(width: 10),
+                      const Text('OS', style: TextStyle(fontSize: 37,
+                        height: 1, fontWeight: FontWeight.w300,
+                        letterSpacing: 8, color: Color(0xFF9A9DA2))),
+                      const SizedBox(width: 10),
+                      Container(width: 48, height: 2, color: _gold),
+                    ]),
+                  ]),
+        ),
+      ),
+    );
+  }
 }
 
 class TvApp {
