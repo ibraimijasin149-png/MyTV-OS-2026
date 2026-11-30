@@ -706,11 +706,12 @@ class _HomeScreenState extends State<HomeScreen> {
                       style: const TextStyle(fontSize: 16))),
                 ),
                 const SizedBox(width: 8),
-                IconButton(
-                  tooltip: 'Aggiungi applicazioni',
-                  onPressed: _showFavorites,
-                  icon: const Icon(Icons.add_circle, size: 34, color: Color(0xFF333840)),
-                ),
+                if (favoriteApps.isNotEmpty)
+                  IconButton(
+                    tooltip: 'Aggiungi applicazioni',
+                    onPressed: _showFavorites,
+                    icon: const Icon(Icons.add_circle, size: 34, color: Color(0xFF333840)),
+                  ),
               ]),
               const SizedBox(height: 24),
               Expanded(
@@ -905,10 +906,6 @@ class _AppTile extends StatelessWidget {
       decoration: BoxDecoration(
         color: const Color(0xFF202630),
         borderRadius: BorderRadius.circular(large ? 18 : 14),
-        border: Border.all(
-          color: active ? _gold.withValues(alpha: .92) : Colors.white.withValues(alpha: .16),
-          width: active ? 1.7 : 1,
-        ),
         boxShadow: active ? [BoxShadow(color: _gold.withValues(alpha: .16), blurRadius: 24, spreadRadius: 1)] : const [],
       ),
       clipBehavior: Clip.antiAlias,
