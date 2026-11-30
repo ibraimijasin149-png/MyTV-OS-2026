@@ -616,7 +616,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 IconButton(onPressed: () => setState(() { previewBackground = null; page = 0; }), icon: const Icon(Icons.close)),
               ]),
               const SizedBox(height: 8),
-              Text('Profilo: $activeProfileName', style: const TextStyle(color: Color(0xFF666A70))),
               const SizedBox(height: 28),
               const Text('Aspetto', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w500, color: Color(0xFF292D33))),
               const SizedBox(height: 8),
