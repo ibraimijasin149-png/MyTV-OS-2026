@@ -112,6 +112,7 @@ class _HomeScreenState extends State<HomeScreen> {
   int menu = -1;
   int page = 0;
   Color background = const Color(0xFF101216);
+  Color? previewBackground;
   String clock = '';
   Timer? clockTimer;
   final focus = FocusNode();
@@ -539,7 +540,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return KeyboardListener(
       focusNode: focus, onKeyEvent: _key,
       child: Scaffold(
-        backgroundColor: background,
+        backgroundColor: previewBackground ?? background,
         body: SafeArea(child: Stack(children: [
           Positioned.fill(child: Padding(
             padding: EdgeInsets.fromLTRB(size.width * .055, 26, size.width * .055, 24),
@@ -634,16 +635,93 @@ class _HomeScreenState extends State<HomeScreen> {
                   )),
               ]),
             )),
-          if (page == 1) Positioned.fill(child: Container(color: background, padding: const EdgeInsets.all(40), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [const Text('Impostazioni', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w300)), const Spacer(), IconButton(onPressed: () => setState(() => page = 0), icon: const Icon(Icons.close))]),
-            const SizedBox(height: 25), const Text('Aspetto', style: TextStyle(color: Colors.white60)),
-            const SizedBox(height: 15),
-            Wrap(spacing: 14, children: [
-              for (final c in const [Color(0xFF101216),Color(0xFF123B42),Color(0xFF33254B),Color(0xFF45484D),Color(0xFF7A6546),Color(0xFFE8E7E2)])
-                GestureDetector(onTap: () { setState(() { background = c; page = 0; }); _saveBackground(); }, child: Container(width: 54,height: 54, decoration: BoxDecoration(color: c,borderRadius: BorderRadius.circular(15),border: Border.all(color: Colors.white38)))),
+          if (page == 1) Positioned.fill(child: Container(
+            color: previewBackground ?? background,
+            padding: const EdgeInsets.all(40),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                const Text('Impostazioni', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w300)),
+                const Spacer(),
+                IconButton(onPressed: () => setState(() { previewBackground = null; page = 0; }), icon: const Icon(Icons.close)),
+              ]),
+              const SizedBox(height: 8),
+              Text('Profilo: $activeProfileName', style: const TextStyle(color: Colors.white60)),
+              const SizedBox(height: 28),
+              const Text('Aspetto', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w500)),
+              const SizedBox(height: 8),
+              const Text('Scegli uno sfondo e guarda l’anteprima prima di salvarlo.', style: TextStyle(color: Colors.white60)),
+              const SizedBox(height: 18),
+              Wrap(spacing: 14, runSpacing: 14, children: [
+                for (final c in const [
+                  Color(0xFF101216), Color(0xFF123B42), Color(0xFF33254B),
+                  Color(0xFF45484D), Color(0xFF7A6546), Color(0xFFE8E7E2),
+                  Color(0xFF18304A), Color(0xFF4A2636), Color(0xFF263B2F),
+                  Color(0xFFB7C5CC), Color(0xFF202A38), Color(0xFFD8C9AD),
+                ])
+                  GestureDetector(
+                    onTap: () => setState(() => previewBackground = c),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 180),
+                      width: 58, height: 58,
+                      decoration: BoxDecoration(
+                        color: c,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: (previewBackground ?? background).toARGB32() == c.toARGB32() ? _gold : Colors.white38,
+                          width: (previewBackground ?? background).toARGB32() == c.toARGB32() ? 2.5 : 1,
+                        ),
+                      ),
+                      child: (previewBackground ?? background).toARGB32() == c.toARGB32()
+                        ? const Icon(Icons.check, color: Colors.white)
+                        : null,
+                    ),
+                  ),
+              ]),
+              const Spacer(),
+              const Text('Le applicazioni installate vengono rilevate automaticamente.', style: TextStyle(color: Colors.white54)),
+              const SizedBox(height: 16),
+              Wrap(spacing: 12, children: [
+                OutlinedButton(
+                  onPressed: () => setState(() => previewBackground = null),
+                  child: const Text('Annulla anteprima'),
+                ),
+                OutlinedButton(
+                  onPressed: () async {
+                    final confirm = await showDialog<bool>(
+                      context: context,
+                      builder: (ctx) => AlertDialog(
+                        title: const Text('Ripristinare lo sfondo?'),
+                        content: const Text('Lo sfondo di questo profilo tornerà al colore predefinito.'),
+                        actions: [
+                          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annulla')),
+                          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Ripristina')),
+                        ],
+                      ),
+                    );
+                    if (confirm == true && mounted) {
+                      setState(() {
+                        background = const Color(0xFF101216);
+                        previewBackground = null;
+                      });
+                      await _saveBackground();
+                    }
+                  },
+                  child: const Text('Ripristina'),
+                ),
+                FilledButton(
+                  onPressed: () async {
+                    setState(() {
+                      if (previewBackground != null) background = previewBackground!;
+                      previewBackground = null;
+                      page = 0;
+                    });
+                    await _saveBackground();
+                  },
+                  child: const Text('Salva sfondo'),
+                ),
+              ]),
             ]),
-            const SizedBox(height: 25), const Text('Le applicazioni vengono lette dal dispositivo Android.', style: TextStyle(color: Colors.white54)),
-          ]))),
+          )),
         ])),
       ),
     );
