@@ -911,7 +911,7 @@ class _AppCoverPainter extends CustomPainter {
       canvas.drawCircle(Offset(w*.5,h*.5), h*.10, Paint()..color = base);
       canvas.drawCircle(Offset(w*.5,h*.5), h*.045, Paint()..color = Colors.white);
     }
-    final small = TextPainter(text: TextSpan(text: name.toUpperCase(), style: TextStyle(fontSize: (h*.09).clamp(8.0, 11.0), letterSpacing: 1.5, fontWeight: FontWeight.w600, color: Colors.white.withValues(alpha: .78))), textDirection: TextDirection.ltr)..layout(maxWidth: w*.9);
+    final small = TextPainter(text: TextSpan(text: name.toUpperCase(), style: TextStyle(fontSize: (h*.09).clamp(8.0, 11.0).toDouble(), letterSpacing: 1.5, fontWeight: FontWeight.w600, color: Colors.white.withValues(alpha: .78))), textDirection: TextDirection.ltr)..layout(maxWidth: w*.9);
     small.paint(canvas, Offset((w-small.width)/2,h*.84));
   }
 
